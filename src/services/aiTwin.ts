@@ -45,11 +45,12 @@ function sleep(ms: number): Promise<void> {
 
 // --- Mock provider -----------------------------------------------------------
 
-type MockIntent = 'skills' | 'emcd' | 'hobby' | 'projects' | 'experience' | 'contacts' | 'cv';
+type MockIntent = 'skills' | 'emcd' | 'hobby' | 'projects' | 'experience' | 'contacts' | 'cv' | 'awards';
 
 /** Order matters: first match wins. Keywords cover both locales. */
 const INTENTS: ReadonlyArray<{ intent: MockIntent; pattern: RegExp }> = [
   { intent: 'cv', pattern: CV_REQUEST_PATTERN },
+  { intent: 'awards', pattern: /награ|приз|конкурс|award|worldskills|competition/i },
   { intent: 'emcd', pattern: /emcd|p2p|маркетплейс|marketplace|крипт|crypto/i },
   { intent: 'projects', pattern: /проект|project|портфолио|portfolio/i },
   { intent: 'experience', pattern: /опыт|experience|карьер|career|компан|работал/i },

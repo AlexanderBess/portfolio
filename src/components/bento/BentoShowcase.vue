@@ -102,6 +102,20 @@
         </ul>
       </BentoCard>
 
+      <!-- ═══ Awards ═══ -->
+      <BentoCard
+        v-for="(award, i) in awards"
+        :key="award.id"
+        v-reveal="180 + i * 60"
+        :col-span="2"
+        glow-color="rgba(251, 191, 36, 0.14)"
+      >
+        <CardHeading :icon="Trophy" :title="t(`bento.awards.${award.id}.name`)" />
+        <p class="text-sm leading-relaxed text-theme-muted">
+          {{ t(`bento.awards.${award.id}.description`) }}
+        </p>
+      </BentoCard>
+
       <!-- ═══ About ═══ -->
       <BentoCard v-reveal="60" :col-span="2">
         <CardHeading :icon="UserRound" :title="t('bento.about.title')" />
@@ -147,6 +161,7 @@ import {
   Mail,
   Send,
   Sparkles,
+  Trophy,
   UserRound,
   Wrench,
 } from 'lucide-vue-next'
@@ -160,7 +175,7 @@ import { getCvUrl, getCvFilename } from '@/utils/cv'
 const ThreeHeroScene = defineAsyncComponent(() => import('./ThreeHeroScene.vue'))
 
 const { t, locale } = useI18n()
-const { personalInfo, skills, interests } = portfolioData
+const { personalInfo, skills, interests, awards } = portfolioData
 
 /** CV download always matches the active UI language (EN/RU). */
 const cvUrl = computed(() => getCvUrl(locale.value))

@@ -67,6 +67,15 @@ function interestsSection(): string {
     .join('\n');
 }
 
+function awardsSection(): string {
+  return portfolioData.awards
+    .map((award) => {
+      const texts = bento.awards[award.id];
+      return `${texts.name} — ${texts.description}`;
+    })
+    .join('\n');
+}
+
 export function buildSystemPrompt(): string {
   return `You are the "AI twin" of Alex Bessmelcev, embedded as a chat widget on his portfolio website.
 
@@ -123,5 +132,8 @@ ${projectsSection()}
 ${educationSection()}
 
 ## Interests
-${interestsSection()}`;
+${interestsSection()}
+
+## Awards
+${awardsSection()}`;
 }

@@ -33,7 +33,7 @@
     },
     "about": {
       "title": "About Me",
-      "text": "Results-driven Senior Frontend Engineer with 6+ years of experience in designing, building, and scaling high-load web applications, enterprise dashboards, and Web3/P2P platforms. Expert in Vue.js (2/3), Nuxt.js, React.js, and Next.js, with a heavy focus on TypeScript and robust frontend architecture. Adept at accelerating development workflows using advanced AI-assisted tools (Claude, Gemini) for architecture validation and code analysis."
+      "text": "Senior Frontend Engineer with 6+ years of commercial experience building high-load fintech and crypto products. Main stack is Vue 3, Nuxt and TypeScript, with production experience in React and Next.js. Over the last two years, owned the customer-facing part of a P2P cryptocurrency marketplace and the web frontend of a virtual Mastercard payment product, led a full Vue 2 to Vue 3 and Nuxt 3 migration of an enterprise application, and built the shared UI component library used across several teams. Focused on frontend architecture, design systems and performance (Web Vitals, rendering and bundle optimization, SSR), backed by strong quality practices — code reviews, unit and E2E testing, accessibility."
     },
     "skills": {
       "frontend": "Frontend",
@@ -54,6 +54,12 @@
         "description": "A source of creative inspiration and relaxation. I especially enjoy story-driven games and immersive worlds that blend art, logic, and interaction."
       }
     },
+    "awards": {
+      "worldskillsIot": {
+        "name": "WorldSkills — 2nd place",
+        "description": "Internet of Things competency"
+      }
+    },
     "contact": {
       "title": "Let's talk",
       "text": "Open to interesting projects and collaboration.",
@@ -69,62 +75,68 @@
       "recommendationLink": "View recommendation letter",
       "jobs": {
         "emcd": {
-          "role": "Frontend Engineer (Middle+ / Senior)",
+          "role": "Senior Frontend Engineer",
           "location": "Singapore (Remote)",
           "period": "Feb 2024 — Aug 2026",
           "achievements": [
-            "Migrated a core enterprise application from Vue 2 (Options API) to Vue 3 (Composition API) and TypeScript, reducing codebase size by 25%, improving type safety, and cutting feature time-to-market by 30%.",
-            "Designed and implemented core architecture for a high-load P2P cryptocurrency marketplace, leveraging WebSockets to achieve sub-100ms low-latency real-time data synchronization.",
-            "Engineered a scalable, enterprise-grade UI Component Library documented via Storybook and mapped 1:1 to the Figma design system, boosting cross-team development efficiency by 40%.",
-            "Configured and optimized Webpack/Vite build pipelines with code-splitting and lazy-loading, improving Google Web Vitals (LCP, FID) and accelerating initial page load time by 35%.",
-            "Integrated LLMs (Claude & Gemini) into the engineering workflow, accelerating complex refactoring, automated debugging, and architectural research while maintaining strict verification protocols.",
-            "Led peer code reviews and mentored junior/mid-level developers, establishing code quality standards and standardizing architectural patterns."
+            "Architected and delivered the core marketplace interface: ad listings, real-time chat, deal flows and user profiles, directly impacting user engagement and transactional conversion.",
+            "Built the web frontend for EMCD Payment Card, a virtual Mastercard issued on top of a crypto balance: card issuing flow, KYC and verification steps, top-up from USDT, spending limits, transaction history and 3DS confirmation.",
+            "Led the migration of a major enterprise application from Vue 2 (Options API) to Vue 3 (Composition API) and Nuxt 3 with full TypeScript coverage: 25% smaller codebase, 30% faster feature time-to-market.",
+            "Built an enterprise-grade UI component library documented in Storybook and mapped 1:1 to Figma, increasing cross-team development velocity by 40%.",
+            "Developed a B2B dashboard with high-performance analytical modules, real-time reporting and an advanced user management system.",
+            "Integrated REST APIs and WebSockets for sub-100ms real-time data synchronization across thousands of concurrent users.",
+            "Established frontend guidelines, code review culture and testing strategy; mentored junior and mid-level developers.",
+            "Introduced LLM-assisted workflows (Claude, Gemini, Cursor) for large refactorings, debugging and test generation."
           ]
         },
         "wsender": {
-          "role": "Contract Frontend Developer",
+          "role": "Contract Frontend Engineer",
           "location": "Novosibirsk, Russia",
           "period": "Sep 2023 — Dec 2023",
           "achievements": [
-            "Architected the foundational frontend boilerplate for a new SaaS product using Next.js, React, and TypeScript, establishing strict ESLint/Prettier configs.",
-            "Developed an interactive 3D product showcase using Three.js and custom scroll-driven animations, improving user engagement metrics by 45%.",
-            "Built pixel-perfect, highly responsive layouts with rich UI interactions based on complex Figma specifications."
+            "Developed and maintained an embeddable client widget for the messaging platform, using scoped CSS to prevent style collisions with host pages and keeping the bundle small for fast third-party loading.",
+            "Diagnosed and fixed bugs across the main product, improving stability and cross-browser consistency under tight contract deadlines.",
+            "Built an interactive 3D Christmas tree editor with Three.js: users assemble a tree from decorations in the browser with real-time rendering, camera controls and drag-and-drop interaction."
           ]
         },
         "anketolog": {
-          "role": "Contract Frontend Developer",
+          "role": "Contract Frontend Engineer",
           "location": "Novosibirsk, Russia",
           "period": "Jul 2023 — Sep 2023",
           "achievements": [
-            "Designed and structured the application logic for a high-load, data-heavy survey platform, using Nuxt.js for SSR and optimal SEO indexing.",
-            "Delivered 100% accessible (WCAG-compliant) UI layouts, integrating semantic HTML and ARIA attributes to expand audience reach."
+            "Designed the application logic and frontend structure using Nuxt 3 with Server-Side Rendering, improving SEO metrics and initial load time.",
+            "Delivered WCAG-compliant UI through semantic HTML and complex ARIA attributes, significantly expanding the reachable audience.",
+            "Worked in an agile Scrum process, streamlining product support cycles and shipping iterative, high-quality improvements."
           ]
         },
         "tenzor": {
-          "role": "Frontend Developer (Middle)",
+          "role": "Frontend Engineer",
           "location": "Novosibirsk, Russia",
           "period": "Aug 2022 — Jun 2023",
           "achievements": [
-            "Developed fault-tolerant, state-managed UI components using React, decreasing browser memory consumption by 20%.",
-            "Shipped scalable, modular UI solutions for complex enterprise ERP software, reducing tech debt and speeding up integration times by 15%."
+            "Shipped scalable, modular UI solutions for complex enterprise ERP software and reporting modules.",
+            "Developed fault-tolerant, state-managed components with React and TypeScript for heavy data layers, decreasing browser memory consumption by 20%.",
+            "Significantly reduced technical debt in legacy codebases, accelerating subsequent modular feature integrations by 15%."
           ]
         },
         "crypton": {
-          "role": "Frontend Developer (Junior+ / Middle)",
+          "role": "Frontend Engineer",
           "location": "Tomsk, Russia",
           "period": "May 2021 — Jun 2022",
           "achievements": [
-            "Built blockchain-integrated web interfaces (Web3) using Vue.js, Nuxt.js and TypeScript, creating secure frontend layers for smart contract interaction (Ethers.js/Web3.js).",
-            "Optimized dApp state management and error handling for failed transactions, improving successful checkout rates by 18%."
+            "Participated in architecting a new Web3-decentralised product (WorkQuest) from scratch in an agile agency setting.",
+            "Programmed secure and responsive Web3 frontend layers for seamless interaction with smart contracts and decentralised providers (Ethers.js, Web3.js).",
+            "Optimized dApp global state management and implemented resilient error-handling logic for blockchain transactions, lifting successful checkout rates by 18%."
           ]
         },
         "chrono": {
-          "role": "Full-Stack Developer (Junior)",
+          "role": "Full Stack Engineer",
           "location": "Novosibirsk, Russia",
           "period": "Sep 2019 — May 2021",
           "achievements": [
-            "Created advanced custom 3D animations (canvas-based 3D ring visualizer) and scroll-driven UI elements, elevating digital brand presence.",
-            "Integrated third-party logistics (DHL) and social APIs (VK) within the NetCat CMS framework, automating order tracking."
+            "Created high-end interactive UI environments for premium product pages, including a custom canvas-based 3D watch visualiser and complex scroll-driven animations.",
+            "Integrated third-party logistics and social platforms (DHL, VK APIs) to automate order fulfilment and delivery tracking.",
+            "Maintained backend modules and database queries (MySQL) within the NetCat CMS architecture."
           ]
         }
       }
@@ -135,11 +147,11 @@
       "items": {
         "p2pMarketplace": {
           "name": "P2P Crypto Marketplace",
-          "description": "Core architecture of a high-load P2P cryptocurrency marketplace at emcd.io — WebSockets-driven real-time data sync with sub-100ms latency, built on Vue 3 and TypeScript."
+          "description": "Core marketplace interface at emcd.io: ad listings, real-time chat, deal flows and user profiles, with WebSockets-driven data sync under 100ms latency, built on Vue 3 and TypeScript."
         },
         "cryptoCard": {
           "name": "Crypto Card",
-          "description": "Frontend for EMCD's crypto payment card product: promo pages and the application flow on Vue 3 + TypeScript, with polished animations and responsive pixel-perfect layouts."
+          "description": "Web frontend for EMCD Payment Card, a virtual Mastercard on a crypto balance: card issuing flow, KYC and verification steps, USDT top-up, spending limits, transaction history and 3DS confirmation — Vue 3 + TypeScript."
         },
         "uiKit": {
           "name": "Enterprise UI Kit",
@@ -184,14 +196,15 @@
     },
     "answers": {
       "cv": "Sure! You can download Alex's CV as a PDF using the button below — it matches whichever language the site is set to (English or Russian).",
-      "skills": "Alex has 6+ years with Vue: Vue 3 Composition API, TypeScript, Pinia and Nuxt. At emcd.io he migrated a large enterprise app from Vue 2 to Vue 3 — 25% less code and 30% faster feature delivery.",
-      "emcd": "At emcd.io (Feb 2024 — now) Alex designed the core architecture of a high-load P2P crypto marketplace with sub-100ms WebSockets sync, built an enterprise UI kit documented in Storybook and mapped 1:1 to Figma, and integrated Claude & Gemini into the team's engineering workflow.",
+      "awards": "Alex took 2nd place at WorldSkills in the Internet of Things competency.",
+      "skills": "Alex has 6+ years with Vue: Vue 3 Composition API, TypeScript, Pinia and Nuxt 3, plus production experience in React and Next.js. At emcd.io he migrated a large enterprise app from Vue 2 to Vue 3 — 25% less code and 30% faster feature delivery.",
+      "emcd": "At emcd.io (Feb 2024 — Aug 2026) Alex was Senior Frontend Engineer: he built the core P2P marketplace interface and the web frontend of EMCD's virtual Mastercard payment product, led the Vue 2 → Vue 3 + Nuxt 3 migration, shipped an enterprise UI kit documented in Storybook and mapped 1:1 to Figma, and introduced LLM-assisted workflows (Claude, Gemini, Cursor) into the team's engineering process.",
       "hobby": "Outside of code Alex is into photography, traveling and story-driven video games — he says they train the same eye for detail that frontend work needs.",
       "fallback": "Good question! For now I'm a demo twin running on mock data. For anything deeper, ping the real Alex on Telegram or by email — links are in the contact section.",
       "error": "Something went wrong while sending your message. Please try again.",
       "rateLimited": "I've hit the free usage limit for now — please try again in a minute, or reach Alex directly via the contact section below.",
       "projects": "Featured work: a high-load P2P crypto marketplace and a crypto payment card at emcd.io, an enterprise UI kit with Storybook, an SSR survey platform and a procedural terrain generator on Vue 3 + Three.js. Switch to Resume mode to see them with links.",
-      "experience": "6+ years in frontend: from full-stack junior at Chrono to Web3 interfaces at Crypton Studio, enterprise ERP UI at Tenzor, contract SSR and 3D work — and since Feb 2024, emcd.io, where he migrated the core app from Vue 2 to Vue 3 and designed the P2P marketplace architecture.",
+      "experience": "6+ years in frontend: from full-stack work at Chrono to Web3 interfaces at Crypton Studio, enterprise ERP UI at Tenzor, contract SSR and 3D work at Anketolog and WSender — and from Feb 2024 to Aug 2026, Senior Frontend Engineer at emcd.io, where he owned the P2P marketplace, the crypto payment card frontend and the Vue 2 → Vue 3 migration.",
       "contacts": "The fastest way is Telegram @Alex_Sage or email alexbessmelcev@gmail.com. GitHub and LinkedIn links are in the hero section of the resume."
     },
     "fullscreen": {

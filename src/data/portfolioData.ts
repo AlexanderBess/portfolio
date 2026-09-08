@@ -59,6 +59,14 @@ export interface Interest {
   icon: InterestIcon;
 }
 
+/** Stable ids — must match the keys under `bento.awards` in locale files. */
+export type AwardId = 'worldskillsIot';
+
+export interface Award {
+  /** i18n key: name/description live in `locales/*.json` under `bento.awards.<id>` */
+  id: AwardId;
+}
+
 export interface PortfolioData {
   personalInfo: PersonalInfo;
   skills: Skills;
@@ -66,6 +74,7 @@ export interface PortfolioData {
   projects: Project[];
   education: Education[];
   interests: Interest[];
+  awards: Award[];
 }
 
 export const portfolioData: PortfolioData = {
@@ -80,67 +89,90 @@ export const portfolioData: PortfolioData = {
     linkedin: 'https://linkedin.com/in/alex-bessmelcev',
     website: 'https://alex-bes.vercel.app/',
     about:
-      'Results-driven Senior Frontend Engineer with 6+ years of experience in designing, building, and scaling high-load web applications, enterprise dashboards, and Web3/P2P platforms. Expert in Vue.js (2/3), Nuxt.js, React.js, and Next.js, with a heavy focus on TypeScript and robust frontend architecture. Adept at accelerating development workflows using advanced AI-assisted tools (Claude, Gemini) for architecture validation and code analysis.',
+      'Senior Frontend Engineer with 6+ years of commercial experience building high-load fintech and crypto products. Main stack is Vue 3, Nuxt and TypeScript, with production experience in React and Next.js. Over the last two years, owned the customer-facing part of a P2P cryptocurrency marketplace and the web frontend of a virtual Mastercard payment product, led a full Vue 2 to Vue 3 and Nuxt 3 migration of an enterprise application, and built the shared UI component library used across several teams. Focused on frontend architecture, design systems and performance (Web Vitals, rendering and bundle optimization, SSR), backed by strong quality practices — code reviews, unit and E2E testing, accessibility.',
   },
   skills: {
     frontend: [
       'Vue.js (Vue 2 & Vue 3)',
+      'Nuxt.js (3)',
       'React.js',
-      'Nuxt.js',
       'Next.js',
       'TypeScript',
       'JavaScript (ES6+)',
       'Three.js',
-      'HTML5/SCSS',
+      'HTML5/CSS3/SCSS',
+      'Tailwind CSS',
+      'Bootstrap',
+      'BEM',
     ],
     architecture: [
       'Frontend Architecture',
-      'Component-driven Development',
-      'Reusable UI Systems (Storybook)',
+      'Component-Driven Development',
       'WebSockets',
-      'Web3 (Ethers.js/Web3.js)',
-      'Web Vitals Tuning & Performance Optimization',
+      'REST API',
+      'State Management (Pinia, Vuex)',
+      'Server-Side Rendering (SSR)',
+      'Performance Tuning (Web Vitals)',
     ],
     toolsAndAI: [
-      'AI-assisted Development (Claude, Gemini, Cursor IDE)',
-      'Prompt Engineering',
-      'Figma',
+      'AI-assisted Development (Claude, Gemini, Cursor)',
+      'Vite',
+      'Webpack',
       'Git',
-      'Webpack/Vite',
-      'Pinia/Redux',
+      'Storybook',
+      'Figma Design System',
+      'CI/CD',
+      'Agile/Scrum',
+      'Vitest',
+      'Playwright',
+      'Accessibility (WCAG)',
     ],
   },
   experience: [
     {
       id: 'emcd',
       company: 'emcd.io',
-      techStack: ['Vue 3', 'TypeScript', 'Composition API', 'WebSockets', 'Vite', 'Storybook', 'Figma', 'LLMs'],
+      techStack: [
+        'Vue 3',
+        'Nuxt 3',
+        'TypeScript',
+        'Pinia',
+        'WebSockets',
+        'REST API',
+        'Storybook',
+        'Vite',
+        'Webpack',
+        'Vitest',
+        'Playwright',
+        'Figma',
+        'CI/CD',
+      ],
       recommendationUrl: '/docs/emcd-recommendation.pdf',
     },
     {
       id: 'wsender',
       company: 'WSender',
-      techStack: ['Next.js', 'React', 'TypeScript', 'Three.js', 'CSS Animations', 'Figma'],
+      techStack: ['React', 'Next.js', 'TypeScript', 'Three.js', 'JavaScript', 'HTML5/CSS3/SCSS', 'Figma', 'Git'],
     },
     {
       id: 'anketolog',
       company: 'Anketolog',
-      techStack: ['Nuxt.js', 'Vue.js', 'SSR', 'SEO', 'WCAG', 'Semantic HTML', 'ARIA'],
+      techStack: ['Vue.js', 'Nuxt.js', 'JavaScript', 'REST API', 'SSR', 'WCAG'],
     },
     {
       id: 'tenzor',
       company: 'Tenzor',
-      techStack: ['Next.js', 'React', 'TypeScript', 'State Management', 'ERP Systems'],
+      techStack: ['React.js', 'TypeScript', 'JavaScript', 'REST API', 'Git'],
     },
     {
       id: 'crypton',
       company: 'Crypton Studio',
-      techStack: ['Nuxt.js', 'Vue.js', 'TypeScript', 'Web3.js', 'Ethers.js', 'dApps', 'Smart Contracts'],
+      techStack: ['Vue 3', 'Nuxt.js', 'TypeScript', 'Web3.js', 'Ethers.js', 'REST API'],
     },
     {
       id: 'chrono',
       company: 'Chrono',
-      techStack: ['JavaScript', 'JQuery', 'REST APIs', 'PHP',  'HTML5 Canvas', '3D Animations', 'NetCat CMS'],
+      techStack: ['PHP', 'JavaScript', 'jQuery', 'MySQL', 'NetCat CMS', 'Bootstrap', 'Git'],
     },
   ],
   projects: [
@@ -174,11 +206,11 @@ export const portfolioData: PortfolioData = {
   education: [
     {
       degree: "Bachelor's Degree in Information Systems and Technologies in Media Industry",
-      institution: 'Siberian State University of Telecommunications and Information Sciences',
+      institution: 'Siberian State University of Telecommunications and Informatics',
       location: 'Novosibirsk, Russia',
     },
     {
-      degree: "Associate's Degree in Information Systems and Programming",
+      degree: "Associate's Degree in Programming and Information Systems",
       institution: 'NSU Higher College of Informatics',
       location: 'Novosibirsk, Russia',
     },
@@ -188,4 +220,5 @@ export const portfolioData: PortfolioData = {
     { id: 'traveling', icon: 'compass' },
     { id: 'videoGames', icon: 'gamepad-2' },
   ],
+  awards: [{ id: 'worldskillsIot' }],
 };
