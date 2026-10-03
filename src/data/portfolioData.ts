@@ -3,6 +3,7 @@ export interface PersonalInfo {
   title: string;
   subTitle: string;
   experienceYears: number;
+  location: string;
   email: string;
   telegram: string;
   github: string;
@@ -83,6 +84,7 @@ export const portfolioData: PortfolioData = {
     title: 'Senior Frontend Engineer',
     subTitle: 'Expert in Vue.js, React.js, TypeScript & Robust Frontend Architecture',
     experienceYears: 6,
+    location: 'Astana, Kazakhstan (open to relocation and remote work)',
     email: 'alexbessmelcev@gmail.com',
     telegram: '@Alex_Sage',
     github: 'https://github.com/AlexanderBess',

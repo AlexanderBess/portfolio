@@ -14,6 +14,7 @@ function personalSection(): string {
   return [
     `Name: ${p.name}`,
     `Title: ${p.title} (${p.experienceYears}+ years of experience)`,
+    `Based in: ${p.location}`,
     `About: ${p.about}`,
     `Contacts: email ${p.email}, telegram ${p.telegram}, GitHub ${p.github}, LinkedIn ${p.linkedin}, website ${p.website}`,
   ].join('\n');
