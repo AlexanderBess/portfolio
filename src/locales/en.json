@@ -217,6 +217,22 @@
       "profileAlt": "Alex Bessmelcev in profile",
       "automateAlt": "Alex Bessmelcev facing the camera"
     },
+    "contact": {
+      "chapter": "The next chapter",
+      "availability": "Open to opportunities",
+      "firstLine": "Have something",
+      "secondLine": "in mind?",
+      "thirdLine": "Let's build it.",
+      "description": "Whether you’re building a new product, improving an existing application or looking for a frontend engineer to join your team, I’d be happy to hear from you.",
+      "start": "Start a conversation",
+      "download": "Download CV",
+      "direct": "Direct contact",
+      "email": "Email",
+      "professional": "Professional",
+      "resume": "Resume",
+      "signature": "AB / The final signature",
+      "backToTop": "Back to top"
+    },
     "modes": {
       "build": "Build",
       "optimize": "Optimize",

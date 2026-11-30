@@ -1,5 +1,5 @@
 <template>
-  <div id="top" class="portfolio">
+  <div id="top" class="portfolio" tabindex="-1">
     <InteractiveGridBg />
     <Header />
     <main>
