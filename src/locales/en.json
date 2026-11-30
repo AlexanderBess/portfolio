@@ -26,6 +26,99 @@
     }
   },
   "betweenDimensions": {
+    "capabilities": {
+      "label": "Capabilities",
+      "title": "From idea to working product",
+      "intro": "Product thinking, frontend architecture and practical AI. The skills behind the products I build.",
+      "since": "ENGINEERING SINCE 2019",
+      "work": "See selected work",
+      "discuss": "Discuss a project",
+      "frontend": {
+        "title": "Frontend Engineering",
+        "summary": "Build, modernize and maintain complex web applications.",
+        "stack": "Vue · Nuxt · TypeScript",
+        "task1": "Component architecture, design systems & legacy modernization",
+        "task2": "API integrations, state & real-time features",
+        "task3": "Responsive UI, testing & performance",
+        "proof": "Commercial experience since 2019",
+        "example": "EMCD / B2B"
+      },
+      "product": {
+        "title": "Product Thinking",
+        "summary": "Turn business requirements into structured, usable products.",
+        "stack": "Product structure · User flows · MVP",
+        "task1": "Scope & priorities",
+        "task2": "User journeys",
+        "task3": "Functional prototypes, MVPs & service configurators",
+        "proof": "Independent product work",
+        "example": "MOMENTO / NEXUS"
+      },
+      "automation": {
+        "title": "AI & Automation",
+        "summary": "Apply AI to practical engineering tasks and workflows.",
+        "stack": "LLM workflows · RAG exploration · Agents",
+        "task1": "AI-assisted development",
+        "task2": "Workflow and integration prototypes",
+        "task3": "Knowledge systems & agent specifications",
+        "proof": "Applied practice & independent R&D",
+        "example": "AI WORKFLOWS / NEXUS"
+      }
+    },
+    "about": {
+      "label": "About & experience",
+      "kicker": "A JOURNEY IN SOFTWARE",
+      "title": "Seven years in the making",
+      "intro": "I’m Alex, a frontend engineer building for the web since 2019. My work has evolved from websites and interactive interfaces to complex fintech applications, architecture and independent products. Outside commercial development, I explore creative coding, AI-assisted workflows and backend engineering with Go. Photography is another way I work with composition, light and detail.",
+      "contact": "Get in touch",
+      "journey": "THE PROFESSIONAL JOURNEY",
+      "select": "SELECT A CHAPTER",
+      "chapter": "CHAPTER",
+      "range": "2019 ↗ 2026",
+      "portrait": "Portrait study",
+      "previous": "Previous chapter",
+      "next": "Next chapter",
+      "chapters": {
+        "chrono": {
+          "name": "Chrono",
+          "role": "Full Stack Engineer · Sep 2019 – May 2021",
+          "title": "Learning by building.",
+          "description": "Built interactive product pages and a canvas-based watch visualizer; integrated external APIs and maintained NetCat CMS backend modules."
+        },
+        "crypton": {
+          "name": "Crypton Studio",
+          "role": "Frontend Engineer · May 2021 – Jun 2022",
+          "title": "Beyond static pages.",
+          "description": "Contributed to WorkQuest, a Web3 product. Built frontend integrations with smart contracts and handled blockchain transaction states and errors."
+        },
+        "tenzor": {
+          "name": "Tenzor",
+          "role": "Frontend Engineer · Aug 2022 – Jun 2023",
+          "title": "Building for complexity.",
+          "description": "Built modular enterprise ERP and reporting interfaces with React and TypeScript; improved state management and legacy code.",
+          "enterpriseTag": "Enterprise UI"
+        },
+        "contracts": {
+          "name": "Anketolog / WSender",
+          "title": "Making products usable.",
+          "anketolog": "Nuxt 3 SSR, SEO and accessible UI.",
+          "wsender": "embeddable messaging widget and interactive Three.js editor."
+        },
+        "emcd": {
+          "name": "EMCD",
+          "role": "Senior Frontend Engineer · Feb 2024 – Aug 2026",
+          "title": "Engineering at scale.",
+          "description": "P2P trading flows and real-time chat, virtual payment cards and B2B interfaces. Vue 2 to Vue 3 / Nuxt 3 migration and shared UI components."
+        },
+        "independent": {
+          "name": "Independent Development",
+          "role": "Independent Product Engineer · Sep 2026 – present",
+          "title": "Expanding the craft.",
+          "description": "Developing MOMENTO, exploring AI-assisted engineering and creative coding, and studying backend development with Go. Open to freelance projects and product teams.",
+          "aiTag": "AI-assisted development",
+          "goTag": "Go / learning"
+        }
+      }
+    },
     "work": {
       "label": "Selected work",
       "title": "Beyond the interface",

@@ -41,8 +41,6 @@
       <BentoCard
         v-for="(group, i) in primarySkillGroups"
         :key="group.id"
-        :id="i === 0 ? 'capabilities' : undefined"
-        :tabindex="i === 0 ? -1 : undefined"
         v-reveal="120 + i * 60"
         :col-span="group.colSpan"
         :glow-color="group.glowColor"

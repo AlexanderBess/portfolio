@@ -2,16 +2,16 @@
   <div class="portfolio">
     <BetweenDimensionsHero />
     <ProjectsShowcase />
-    <BentoShowcase />
-    <ExperienceTimeline />
+    <CapabilitiesSection />
+    <AboutSection />
     <ContactSection />
   </div>
 </template>
 
 <script setup lang="ts">
 import BetweenDimensionsHero from '../components/hero/BetweenDimensionsHero.vue'
-import BentoShowcase from '../components/bento/BentoShowcase.vue'
-import ExperienceTimeline from '../components/bento/ExperienceTimeline.vue'
+import CapabilitiesSection from '../components/editorial/CapabilitiesSection.vue'
+import AboutSection from '../components/editorial/AboutSection.vue'
 import ProjectsShowcase from '../components/bento/ProjectsShowcase.vue'
 import ContactSection from '../components/bento/ContactSection.vue'
 </script>
