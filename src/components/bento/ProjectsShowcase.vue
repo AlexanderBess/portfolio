@@ -1,207 +1,502 @@
 <template>
-  <section
-    id="work"
-    tabindex="-1"
-    aria-labelledby="projects-title"
-    class="mx-auto w-full max-w-6xl px-4 py-12 text-theme-text sm:px-6"
-  >
-    <div class="mb-8 flex items-center gap-3">
-      <FolderGit2 class="h-6 w-6 text-primary-500" aria-hidden="true" />
-      <h2 id="projects-title" class="text-2xl font-bold sm:text-3xl">{{ t('bento.projects.title') }}</h2>
-    </div>
-
-    <!-- "Monorepo in an editor": title bar, project rows, git footer -->
-    <div v-reveal class="editor overflow-hidden rounded-2xl border border-theme-border">
-      <!-- Title bar -->
-      <div class="flex items-center justify-between border-b border-theme-border px-4 py-2.5">
-        <div class="flex items-center gap-1.5" aria-hidden="true">
-          <span class="h-2.5 w-2.5 rounded-full bg-[#ff5f57] opacity-80" />
-          <span class="h-2.5 w-2.5 rounded-full bg-[#febc2e] opacity-80" />
-          <span class="h-2.5 w-2.5 rounded-full bg-[#28c840] opacity-80" />
-        </div>
-        <span class="font-mono text-xs text-theme-muted">~/alex-bess/projects</span>
+  <section id="work" class="selected-work bd-surface" tabindex="-1" aria-labelledby="projects-title">
+    <div class="bd-wrap">
+      <div class="work-index bd-mono">
+        <span><span class="work-accent">01 /</span> {{ t('betweenDimensions.work.label') }}</span>
+        <span>AB / Between Dimensions</span>
       </div>
 
-      <!-- Project rows -->
-      <ul class="divide-y divide-theme-border">
-        <li
-          v-for="(project, index) in projects"
+      <div class="work-intro">
+        <h2 id="projects-title">{{ t('betweenDimensions.work.title') }}<span class="work-accent">.</span></h2>
+        <p>{{ t('betweenDimensions.work.intro') }}</p>
+      </div>
+
+      <div class="work-grid">
+        <article
+          v-for="project in projects"
           :key="project.id"
-          class="project-row"
-          :style="{ '--tech-accent': techColor(project.techStack[0]) }"
-          :class="{ 'project-row--open': openIndex === index }"
+          class="work-case"
+          :class="{
+            'work-case--featured': project.id === 'emcd',
+            'work-case--open': expanded[project.id],
+          }"
+          :aria-labelledby="workId(project.id, 'title')"
+          @keydown.esc="closeOnEscape($event, project.id)"
         >
-          <button
-            class="grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-theme-chip"
-            :aria-expanded="openIndex === index"
-            @click="toggle(index)"
+          <div class="work-cover">
+            <img
+              :src="coverUrl(project.id)"
+              :alt="project.name"
+              :aria-describedby="workId(project.id, 'cover-note')"
+              width="1672"
+              height="941"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+
+          <div class="work-summary">
+            <div class="work-case-copy">
+              <p v-if="project.id === 'emcd'" class="work-type bd-mono">
+                {{ t('betweenDimensions.work.emcd.type') }}
+              </p>
+              <h3 :id="workId(project.id, 'title')">
+                {{ project.id === 'emcd' ? t('betweenDimensions.work.emcd.title') : project.name }}
+              </h3>
+              <p>{{ caseText(project.id, 'summary') }}</p>
+              <p v-if="project.id === 'emcd'" class="work-role">
+                {{ t('betweenDimensions.work.emcd.role') }}<br />
+                {{ project.stack.join(' / ') }}
+              </p>
+              <p v-else class="work-type bd-mono">{{ caseText(project.id, 'type') }}</p>
+            </div>
+
+            <button
+              :id="workId(project.id, 'toggle')"
+              class="work-toggle"
+              type="button"
+              :aria-expanded="expanded[project.id]"
+              :aria-controls="workId(project.id, 'details')"
+              @click="expanded[project.id] = !expanded[project.id]"
+            >
+              {{ t(project.id === 'emcd' ? 'betweenDimensions.work.emcd.explore' : 'betweenDimensions.work.details') }}
+              <span class="sr-only"> — {{ project.name }}</span>
+              <span class="work-toggle-icon" aria-hidden="true"></span>
+            </button>
+
+            <p :id="workId(project.id, 'cover-note')" class="work-caption">
+              {{ t('betweenDimensions.work.coverNote') }}
+            </p>
+          </div>
+
+          <div
+            :id="workId(project.id, 'details')"
+            class="work-disclosure"
+            :inert="!expanded[project.id]"
           >
-            <span class="font-mono text-xs tabular-nums text-theme-muted opacity-60">
-              {{ String(index + 1).padStart(2, '0') }}
-            </span>
+            <div class="work-disclosure-clip">
+              <div class="work-details">
+                <div>
+                  <p class="work-accent bd-mono">
+                    {{ project.number }} / {{ caseText(project.id, 'detailsLabel') }}
+                  </p>
+                  <h4>{{ caseText(project.id, 'detailsTitle') }}<span class="work-accent">.</span></h4>
+                  <ol class="work-notes" role="list">
+                    <li v-for="(note, index) in project.notes" :key="note">
+                      <span class="work-accent bd-mono" aria-hidden="true">0{{ index + 1 }}</span>
+                      <div>
+                        <h5>{{ caseText(project.id, note + '.title') }}</h5>
+                        <p>{{ caseText(project.id, note + '.text') }}</p>
+                      </div>
+                    </li>
+                  </ol>
 
-            <span class="flex min-w-0 items-baseline gap-2.5">
-              <span class="truncate font-mono text-sm font-medium">{{ SLUGS[project.id] }}/</span>
-              <span class="hidden truncate text-xs text-theme-muted sm:inline">
-                {{ t(`bento.projects.items.${project.id}.name`) }}
-              </span>
-            </span>
-
-            <span class="flex items-center gap-3">
-              <!-- Top-3 stack badges with brand-colored dots -->
-              <span class="hidden items-center gap-3 md:flex">
-                <span
-                  v-for="tech in project.techStack.slice(0, 3)"
-                  :key="tech"
-                  class="flex items-center gap-1.5 font-mono text-xs text-theme-muted"
-                >
-                  <span class="h-1.5 w-1.5 rounded-full" :style="{ background: techColor(tech) }" />
-                  {{ tech }}
-                </span>
-              </span>
-              <ChevronDown
-                class="h-4 w-4 text-theme-muted transition-transform duration-300"
-                :class="{ 'rotate-180': openIndex === index }"
-                aria-hidden="true"
-              />
-            </span>
-          </button>
-
-          <!-- Accordion body (CSS grid-rows animation, no JS measuring) -->
-          <div class="project-row__body">
-            <div class="overflow-hidden">
-              <div class="px-4 pb-5 pt-1 sm:pl-12">
-                <p class="max-w-3xl text-sm leading-relaxed text-theme-muted">
-                  {{ t(`bento.projects.items.${project.id}.description`) }}
-                </p>
-
-                <div class="mt-4 flex flex-wrap items-center gap-2">
-                  <span
-                    v-for="tech in project.techStack"
-                    :key="tech"
-                    class="flex items-center gap-1.5 rounded-lg border border-theme-border bg-theme-chip px-2.5 py-1 font-mono text-xs text-theme-muted"
-                  >
-                    <span class="h-1.5 w-1.5 rounded-full" :style="{ background: techColor(tech) }" />
-                    {{ tech }}
-                  </span>
-
+                  <ul v-if="project.stack.length" class="work-stack" role="list">
+                    <li v-for="tech in project.stack" :key="tech">{{ tech }}</li>
+                  </ul>
                   <a
-                    v-if="project.link"
-                    :href="project.link"
+                    v-if="project.id === 'emcd'"
+                    class="work-recommendation"
+                    href="/docs/emcd-recommendation.pdf"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="ml-auto inline-flex items-center gap-1.5 text-sm text-primary-500 transition-opacity hover:opacity-80"
                   >
-                    {{ t('bento.projects.visit') }}
-                    <ArrowUpRight class="h-4 w-4" aria-hidden="true" />
+                    {{ t('betweenDimensions.work.emcd.recommendation') }} <span aria-hidden="true">↗</span>
                   </a>
+                  <p v-else class="work-caption work-status">{{ caseText(project.id, 'status') }}</p>
                 </div>
+
+                <SystemStudy v-if="project.id === 'emcd'" :expanded="expanded.emcd" />
               </div>
             </div>
           </div>
-        </li>
-      </ul>
-
-      <!-- Footer: git clone + GitHub CTA -->
-      <div class="flex items-center justify-between gap-4 border-t border-theme-border px-4 py-3">
-        <span class="truncate font-mono text-xs text-theme-muted">
-          <span class="select-none opacity-60">$</span> gh repo list AlexanderBess
-        </span>
-        <a
-          :href="personalInfo.github"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-theme-border bg-theme-chip px-3 py-1.5 text-xs font-medium text-theme-muted transition-colors hover:border-theme-border-hover hover:text-theme-text"
-        >
-          <Github class="h-3.5 w-3.5" aria-hidden="true" />
-          {{ t('bento.projects.github.cta') }}
-        </a>
+        </article>
       </div>
+
+      <p class="work-footnote">{{ t('betweenDimensions.work.coverSummary') }}</p>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowUpRight, ChevronDown, FolderGit2, Github } from 'lucide-vue-next'
-import { portfolioData, type ProjectId } from '@/data/portfolioData'
+import SystemStudy from './SystemStudy.vue'
 
 const { t } = useI18n()
-const { projects, personalInfo } = portfolioData
 
-/** First row open by default; clicking an open row collapses it. */
-const openIndex = ref(0)
+const projects = [
+  {
+    id: 'emcd',
+    name: 'EMCD',
+    number: '01',
+    stack: ['Vue', 'TypeScript', 'REST', 'WebSocket'],
+    notes: ['interfaces', 'architecture', 'realtime'],
+  },
+  {
+    id: 'momento',
+    name: 'MOMENTO',
+    number: '02',
+    stack: ['Nuxt', 'Vue', 'TypeScript'],
+    notes: ['services', 'booking'],
+  },
+  {
+    id: 'nexus',
+    name: 'NEXUS',
+    number: '03',
+    stack: [],
+    notes: ['direction', 'orchestration'],
+  },
+] as const
 
-function toggle(index: number): void {
-  openIndex.value = openIndex.value === index ? -1 : index
+type WorkId = typeof projects[number]['id']
+
+const expanded = reactive<Record<WorkId, boolean>>({ emcd: false, momento: false, nexus: false })
+
+function caseText(id: WorkId, key: string) {
+  return t('betweenDimensions.work.' + id + '.' + key)
 }
 
-const SLUGS: Record<ProjectId, string> = {
-  p2pMarketplace: 'p2p-marketplace',
-  cryptoCard: 'crypto-card',
-  uiKit: 'ui-kit',
-  surveyPlatform: 'survey-platform',
-  terrainGenerator: 'terrain-generator',
+function workId(id: WorkId, part: string) {
+  return 'work-' + id + '-' + part
 }
 
-/** Brand-ish colors for stack badges; muted fallback for the rest. */
-const TECH_COLORS: Record<string, string> = {
-  'Vue 3': '#42b883',
-  'Vue.js': '#42b883',
-  'Nuxt.js': '#00dc82',
-  React: '#61dafb',
-  'Next.js': '#61dafb',
-  TypeScript: '#3178c6',
-  'Three.js': '#8b5cf6',
-  WebSockets: '#f59e0b',
-  Pinia: '#ffd859',
-  Storybook: '#ff4785',
-  Figma: '#a259ff',
-  Vite: '#646cff',
-  SSR: '#10b981',
-  SEO: '#22c55e',
-  WCAG: '#0ea5e9',
-  'Simplex Noise': '#94a3b8',
-  'CSS Animations': '#38bdf8',
+function coverUrl(id: WorkId) {
+  return import.meta.env.BASE_URL + 'between-dimensions/' + id + '.webp'
 }
 
-function techColor(tech: string): string {
-  return TECH_COLORS[tech] ?? '#64748b'
+function closeOnEscape(event: KeyboardEvent, id: WorkId) {
+  if (event.defaultPrevented || !expanded[id]) return
+
+  event.preventDefault()
+  event.stopPropagation()
+  document.getElementById(workId(id, 'toggle'))?.focus()
+  expanded[id] = false
 }
 </script>
 
-<style scoped>
-/* Opaque editor panel over the grid canvas */
-.editor {
-  background-color: var(--card-bg);
+<style lang="scss" scoped>
+.selected-work {
+  --work-reveal: 420ms cubic-bezier(.22, 1, .36, 1);
+  padding: 68px 0 112px;
 }
 
-/* Accent stripe in the main technology's brand color for the open row */
-.project-row {
-  border-left: 2px solid transparent;
-  transition: border-color 0.3s ease;
+.work-index {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--bd-muted);
 }
 
-.project-row--open {
-  border-left-color: var(--tech-accent);
+.work-accent { color: var(--bd-accent); }
+
+.work-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 32px;
+  margin: 28px 0 40px;
+
+  h2 {
+    font-size: clamp(44px, 6.25vw, 96px);
+    font-weight: 650;
+    line-height: .98;
+    letter-spacing: -.075em;
+  }
+
+  p {
+    max-width: 430px;
+    color: var(--bd-muted);
+    font-size: 17px;
+    line-height: 1.55;
+  }
 }
 
-/* Accordion: grid-template-rows 0fr -> 1fr gives a cheap, smooth height
-   animation without JS measuring */
-.project-row__body {
+.work-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 30px 24px;
+}
+
+.work-cover {
+  overflow: hidden;
+  aspect-ratio: 1672 / 941;
+  background: var(--bd-panel);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 650ms cubic-bezier(.22, 1, .36, 1), filter 650ms ease;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .work-cover:hover img {
+    transform: scale(1.025);
+    filter: brightness(1.05);
+  }
+}
+
+.work-case--featured {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.83fr) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 35px;
+
+  .work-summary {
+    display: block;
+    padding-top: 0;
+  }
+
+  .work-case-copy h3 {
+    margin: 14px 0 16px;
+    font-size: clamp(30px, 3.1vw, 49px);
+  }
+
+  .work-type { color: var(--bd-text); }
+
+  .work-toggle {
+    margin-top: 15px;
+    box-shadow: inset 0 -1px currentColor;
+  }
+
+  .work-caption { margin-top: 24px; }
+
+  .work-disclosure { grid-column: 1 / -1; }
+
+  .work-details {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(26px, 3.5vw, 52px);
+    margin-top: 26px;
+    padding-top: 33px;
+
+    h4 { font-size: clamp(32px, 3.1vw, 48px); }
+  }
+}
+
+.work-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 12px;
+  padding-top: 16px;
+}
+
+.work-case-copy {
+  h3 {
+    font-size: clamp(24px, 2vw, 31px);
+    font-weight: 650;
+    letter-spacing: -.06em;
+    line-height: 1.05;
+  }
+
+  p { color: var(--bd-muted); }
+  h3 + p {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .work-type { margin-top: 9px; }
+  .work-type:first-child { margin-top: 0; }
+}
+
+.work-role,
+.work-stack,
+.work-footnote {
+  color: var(--bd-muted);
+  font: 10px/1.55 var(--bd-mono);
+}
+
+.work-role { margin-top: 16px; }
+
+.work-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  appearance: none;
+  background-color: transparent;
+  color: var(--bd-accent);
+  font-size: 13px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.work-toggle-icon {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+
+  &::before,
+  &::after {
+    position: absolute;
+    width: 9px;
+    height: 1px;
+    background: currentColor;
+    content: '';
+  }
+
+  &::after {
+    transform: rotate(90deg);
+    transition: transform var(--work-reveal);
+  }
+}
+
+.work-case--open .work-toggle-icon {
+  &::after { transform: rotate(0); }
+}
+
+.work-caption {
+  grid-column: 1 / -1;
+  margin-top: 9px;
+  color: var(--bd-muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.work-disclosure {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: grid-template-rows var(--work-reveal);
 }
 
-.project-row--open .project-row__body {
-  grid-template-rows: 1fr;
+.work-disclosure-clip {
+  min-height: 0;
+  overflow: hidden;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .project-row__body {
-    transition: none;
+.work-details {
+  margin-top: 22px;
+  padding: 24px 0 16px;
+  border-top: 1px solid var(--bd-line);
+  opacity: 0;
+  transform: translateY(-7px);
+  transition: opacity var(--work-reveal), transform var(--work-reveal);
+
+  h4 {
+    margin: 11px 0 21px;
+    font-size: clamp(26px, 2.5vw, 38px);
+    font-weight: 600;
+    letter-spacing: -.065em;
+    line-height: 1.05;
   }
+}
+
+.work-case--open {
+  .work-disclosure { grid-template-rows: 1fr; }
+  .work-details {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.work-notes {
+  display: grid;
+  gap: 16px;
+
+  li {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 10px;
+    font-size: 14px;
+  }
+
+  li > span { padding-top: 4px; }
+  h5 { font-weight: 600; }
+  p {
+    margin-top: 5px;
+    color: var(--bd-muted);
+    line-height: 1.55;
+  }
+}
+
+.work-stack {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 5px;
+  margin-top: 23px;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  li + li::before {
+    margin: 0 14px;
+    color: var(--bd-accent);
+    content: '/';
+  }
+}
+
+.work-status { margin-top: 17px; }
+
+.work-recommendation {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  margin-top: 11px;
+  color: var(--bd-accent);
+  font-size: 12px;
+
+  &:hover { text-decoration: underline; }
+}
+
+.work-footnote {
+  max-width: 740px;
+  margin-top: 38px;
+}
+
+@media (max-width: 960px) {
+  .work-case--featured { column-gap: 24px; }
+}
+
+@media (max-width: 760px) {
+  .selected-work { padding: 48px 0 68px; }
+  .work-index { font-size: 9px; }
+
+  .work-intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin: 24px 0 28px;
+
+    h2 { font-size: clamp(42px, 11vw, 72px); }
+    p { font-size: 14px; }
+  }
+
+  .work-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 28px;
+  }
+
+  .work-case--featured {
+    display: block;
+
+    .work-summary { padding-top: 18px; }
+    .work-caption { margin-top: 13px; }
+
+    .work-details {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+      margin-top: 20px;
+      padding-top: 23px;
+
+      h4 { font-size: 26px; }
+    }
+  }
+
+  .work-footnote { margin-top: 28px; }
 }
 </style>

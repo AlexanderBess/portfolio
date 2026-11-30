@@ -26,6 +26,75 @@
     }
   },
   "betweenDimensions": {
+    "work": {
+      "label": "Selected work",
+      "title": "Beyond the interface",
+      "intro": "Commercial experience and independent products — selected for the problems they solve.",
+      "details": "Details",
+      "coverNote": "Illustrative UI concept; not a production screenshot.",
+      "coverSummary": "Project covers are illustrative UI concepts, not production screenshots.",
+      "emcd": {
+        "type": "01 / COMMERCIAL EXPERIENCE",
+        "title": "Fintech engineering",
+        "summary": "Contributed to a digital finance platform: P2P trading, payment products and B2B applications with complex business logic and real-time data.",
+        "role": "Senior Frontend Engineer",
+        "explore": "Explore engineering",
+        "detailsLabel": "MY CONTRIBUTION",
+        "detailsTitle": "Under the interface",
+        "interfaces": {
+          "title": "Product interfaces",
+          "text": "P2P listings, deal flows and chat; virtual card issuing, verification and payment interfaces."
+        },
+        "architecture": {
+          "title": "Frontend architecture",
+          "text": "Vue 2 to Vue 3 and Nuxt 3 migration; a shared Storybook component library."
+        },
+        "realtime": {
+          "title": "Real-time interactions",
+          "text": "REST and WebSockets, state synchronization and real-time B2B reporting."
+        },
+        "recommendation": "View recommendation letter"
+      },
+      "momento": {
+        "summary": "Event services platform · in development",
+        "type": "Independent product",
+        "detailsLabel": "PROJECT NOTES",
+        "detailsTitle": "From service to request",
+        "services": {
+          "title": "Service configurators",
+          "text": "Configurable photography, AI Photobooth and photobook services, with pricing logic."
+        },
+        "booking": {
+          "title": "Unified booking flow",
+          "text": "Unified selection, cart and inquiry flow; Telegram transport tested locally via a stub."
+        },
+        "status": "Independent product in development."
+      },
+      "nexus": {
+        "summary": "Digital Business OS",
+        "type": "Personal R&D",
+        "detailsLabel": "PROJECT NOTES",
+        "detailsTitle": "A connected workspace",
+        "direction": {
+          "title": "Product direction",
+          "text": "A concept for managing projects and business operations in one workspace."
+        },
+        "orchestration": {
+          "title": "AI orchestration",
+          "text": "Exploring AI agent orchestration, approval workflows and automation."
+        },
+        "status": "Development paused. Illustrative UI and demo data."
+      },
+      "study": {
+        "title": "FIG. 01 / SYSTEM STUDY",
+        "view": "EXPLODED VIEW",
+        "caption": "Conceptual frontend layers, not EMCD’s internal architecture.",
+        "interface": "Interface",
+        "components": "Components",
+        "state": "Application state",
+        "integrations": "API / integrations"
+      }
+    },
     "header": {
       "home": "{name} — Home",
       "role": "Independent Product Engineer",
