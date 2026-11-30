@@ -32,10 +32,13 @@ const samplePoint: Record<CoreMode, (curve: number, t: number, layer: number) =>
       100 + x * Math.sin(angle) + y * Math.cos(angle),
     ]
   },
-  automate(curve, t) {
-    const angle = curve * 2 * Math.PI / curveCount + .38 * Math.sin(t)
-    const radius = 16 + 63 * (1 - Math.cos(t)) / 2
-    return [110 + radius * Math.cos(angle), 100 + radius * Math.sin(angle)]
+  automate(_curve, t, layer) {
+    const radiusX = 60 + 8 * layer
+    const radiusY = 14 + 8 * layer
+    return [
+      110 + radiusX * Math.cos(t) + 7 * Math.sin(2 * t),
+      100 + (layer - .5) * 70 + radiusY * Math.sin(t) + 19 * Math.sin(2 * t + .45) + 12 * Math.cos(t),
+    ]
   },
 }
 

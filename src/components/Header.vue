@@ -102,6 +102,7 @@ const { t, locale } = useI18n()
 const { name } = portfolioData.personalInfo
 const navigation = [
   { number: '01', hash: '#work', label: 'betweenDimensions.header.work' },
+  { number: '02', hash: '#capabilities', label: 'betweenDimensions.header.capabilities' },
   { number: '03', hash: '#about', label: 'betweenDimensions.header.about' },
 ]
 const cvUrl = computed(() => getCvUrl(locale.value))
@@ -130,7 +131,7 @@ function toggleTheme() {
   document.documentElement.dataset.theme = theme
   document.documentElement.classList.toggle('dark', !isLight.value)
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-    ?.setAttribute('content', isLight.value ? '#f2efe8' : '#121210')
+    ?.setAttribute('content', isLight.value ? '#f0eee7' : '#121210')
 }
 
 function closeMenu(restoreFocus = false) {
@@ -255,6 +256,12 @@ onBeforeUnmount(() => {
   .desktop-nav { gap: 16px; }
   .tools { gap: 12px; }
   .wordmark small { display: none; }
+}
+
+@media (min-width: 761px) and (max-width: 900px) {
+  .header-bar, .desktop-nav { gap: 12px; }
+  .tools { gap: 10px; }
+  .brand { gap: 8px; }
 }
 
 @media (max-width: 760px) {

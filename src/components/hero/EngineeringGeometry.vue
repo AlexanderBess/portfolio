@@ -29,6 +29,7 @@ import { onBeforeUnmount, shallowRef, watch } from 'vue'
 import { corePath, coreShape, interpolateCore, modeNumbers, type CoreMode } from './engineeringCore'
 
 const props = defineProps<{ mode: CoreMode; animate: boolean }>()
+const morphDuration = 850
 const shape = shallowRef(coreShape(props.mode))
 let frame: number | undefined
 
@@ -49,7 +50,7 @@ watch([() => props.mode, () => props.animate], ([mode, animate], [previousMode])
   const start = performance.now()
 
   function tick(now: number) {
-    const progress = Math.min((now - start) / 680, 1)
+    const progress = Math.min((now - start) / morphDuration, 1)
     if (progress === 1) {
       shape.value = target
       frame = undefined

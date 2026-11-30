@@ -1,9 +1,5 @@
 <template>
-  <div
-    ref="visual"
-    class="visual"
-    :class="{ 'alternate-solar': mode !== 'build', 'show-profile': showProfile, 'can-animate': canAnimate }"
-  >
+  <div class="visual" :class="{ 'can-animate': animate }">
     <div class="guides" aria-hidden="true"></div>
     <picture>
       <source media="(max-width: 760px)" :srcset="`${assets}solar-projection-mobile.webp`" />
@@ -17,110 +13,99 @@
         decoding="async"
       />
     </picture>
-    <picture>
-      <source media="(max-width: 480px)" :srcset="`${assets}portrait-main-mobile.webp`" width="768" height="960" />
-      <img
-        class="portrait main"
-        :src="`${assets}portrait-main.webp`"
-        :alt="showProfile ? '' : t('betweenDimensions.hero.portraitAlt')"
-        width="1122"
-        height="1402"
-        fetchpriority="high"
-        @load="loadProfile = true"
-        @error="loadProfile = true"
-      />
-    </picture>
-    <img
-      v-if="loadProfile"
-      class="portrait profile"
-      :src="profileUrl"
-      :alt="showProfile ? t('betweenDimensions.hero.profileAlt') : ''"
-      width="1122"
-      height="1402"
-      fetchpriority="low"
-      decoding="async"
-      @load="onProfileLoad"
-    />
-    <img
-      v-if="showTrail"
-      class="portrait trail"
-      :src="profileUrl"
-      alt=""
-      width="1122"
-      height="1402"
-      @animationend="showTrail = false"
-    />
+    <div class="portrait-crop">
+      <picture>
+        <source media="(max-width: 480px)" :srcset="`${assets}portrait-main-mobile.webp`" width="768" height="960" />
+        <img
+          class="portrait"
+          :class="{ 'is-visible': visibleMode === 'build' }"
+          :src="`${assets}portrait-main.webp`"
+          :alt="visibleMode === 'build' ? t('betweenDimensions.hero.portraitAlt') : ''"
+          width="1122"
+          height="1402"
+          fetchpriority="high"
+          @load="onBuildSettled(true)"
+          @error="onBuildSettled(false)"
+        />
+      </picture>
+      <template v-for="portrait in alternatePortraits" :key="portrait.mode">
+        <img
+          v-if="requested.has(portrait.mode)"
+          class="portrait"
+          :class="{ 'is-visible': visibleMode === portrait.mode }"
+          :src="assets + portrait.file"
+          :alt="visibleMode === portrait.mode ? t(portrait.alt) : ''"
+          width="1122"
+          height="1402"
+          fetchpriority="low"
+          decoding="async"
+          @load="onPortraitLoad(portrait.mode, $event)"
+        />
+      </template>
+    </div>
+    <div class="portrait-frame" aria-hidden="true"></div>
     <span class="figure-index" aria-hidden="true">FIG. 01 / HUMAN</span>
     <span class="figure-label" aria-hidden="true">HUMAN × ENGINEERING — STUDY 001</span>
-    <EngineeringGeometry :mode="mode" :animate="canAnimate" />
+    <EngineeringGeometry :mode="mode" :animate="animate" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EngineeringGeometry from './EngineeringGeometry.vue'
 import type { CoreMode } from './engineeringCore'
 
-const props = defineProps<{ mode: CoreMode }>()
+const props = defineProps<{ mode: CoreMode; animate: boolean }>()
+const emit = defineEmits<{ buildSettled: [] }>()
 const { t } = useI18n()
 const assets = `${import.meta.env.BASE_URL}between-dimensions/`
-const profileUrl = `${assets}portrait-profile.webp`
+const alternatePortraits = [
+  { mode: 'optimize', file: 'portrait-profile.webp', alt: 'betweenDimensions.hero.profileAlt' },
+  { mode: 'automate', file: 'portrait-automate.webp', alt: 'betweenDimensions.hero.automateAlt' },
+] as const
+const requested = reactive(new Set<CoreMode>())
+const ready = new Set<CoreMode>()
+const visibleMode = ref<CoreMode>('build')
+let buildSettled = false
 
-const visual = ref<HTMLElement>()
-const loadProfile = ref(false)
-const profileReady = ref(false)
-const showProfile = computed(() => props.mode !== 'build' && profileReady.value)
-const showTrail = ref(false)
+function onBuildSettled(loaded: boolean) {
+  buildSettled = true
+  if (loaded) {
+    ready.add('build')
+    if (props.mode === 'build') visibleMode.value = 'build'
+  }
+  requested.add('optimize')
+  if (props.mode === 'optimize') requested.add('automate')
+  emit('buildSettled')
+}
 
-const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
-const reducedMotion = ref(motionPreference.matches)
-const pageVisible = ref(!document.hidden)
-const inView = ref(false)
-const canAnimate = computed(() => inView.value && pageVisible.value && !reducedMotion.value)
-let observer: IntersectionObserver | undefined
-
-async function onProfileLoad(event: Event) {
+async function onPortraitLoad(mode: CoreMode, event: Event) {
   const image = event.currentTarget as HTMLImageElement
   try {
     await image.decode()
-    profileReady.value = true
   } catch {
-    // Keep the main portrait visible if decoding fails.
+    return
   }
+  if (!image.isConnected) return
+
+  ready.add(mode)
+  if (props.mode === mode) visibleMode.value = mode
 }
 
-watch([() => props.mode, profileReady, canAnimate], ([mode, ready, animate], [previousMode, wasReady]) => {
-  if (mode !== 'automate' || !animate) showTrail.value = false
-  else if (ready && (mode !== previousMode || !wasReady)) showTrail.value = true
-})
-
-function syncVisibility() {
-  pageVisible.value = !document.hidden
-}
-
-function syncMotion() {
-  reducedMotion.value = motionPreference.matches
-}
-
-onMounted(() => {
-  if (visual.value && 'IntersectionObserver' in window) {
-    observer = new IntersectionObserver(([entry]) => { inView.value = entry.isIntersecting })
-    observer.observe(visual.value)
-  }
-  document.addEventListener('visibilitychange', syncVisibility)
-  motionPreference.addEventListener('change', syncMotion)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  document.removeEventListener('visibilitychange', syncVisibility)
-  motionPreference.removeEventListener('change', syncMotion)
+watch(() => props.mode, mode => {
+  if (ready.has(mode)) visibleMode.value = mode
+  if (mode !== 'build') requested.add(mode)
+  if (mode === 'optimize' && buildSettled) requested.add('automate')
 })
 </script>
 
 <style scoped>
 .visual {
+  --frame-top: 9%;
+  --frame-left: 9%;
+  --frame-right: clamp(12px, 2.5%, 24px);
+  --frame-bottom: 5%;
   position: absolute;
   right: -1.1%;
   top: 0;
@@ -131,36 +116,42 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.visual::after {
-  content: '';
+.portrait-crop {
   position: absolute;
-  inset: auto 0 0;
+  inset: 0;
+  clip-path: inset(0 var(--frame-right) var(--frame-bottom) 0);
+}
+
+.portrait-frame {
+  position: absolute;
+  inset: var(--frame-top) var(--frame-right) var(--frame-bottom) var(--frame-left);
   z-index: 2;
-  height: 15%;
-  background: linear-gradient(transparent, var(--bd-fade));
+  border-right: 1px solid var(--bd-line);
+  border-bottom: 1px solid var(--bd-line);
   pointer-events: none;
 }
 
+.portrait-frame::before,
+.portrait-frame::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: solid var(--bd-muted);
+  opacity: .55;
+}
+
+.portrait-frame::before { top: 0; right: -1px; border-width: 1px 1px 0 0; }
+.portrait-frame::after { bottom: -1px; left: 0; border-width: 0 0 1px 1px; }
+
 .guides {
   position: absolute;
-  inset: 9% 2% 8% 9%;
-  border: 1px solid var(--bd-line);
+  inset: var(--frame-top) var(--frame-right) var(--frame-bottom) var(--frame-left);
   background:
     linear-gradient(90deg, transparent 49.9%, var(--bd-line) 50%, transparent 50.1%),
     linear-gradient(0deg, transparent 49.9%, var(--bd-line) 50%, transparent 50.1%);
   opacity: .5;
 }
-
-.guides::before,
-.guides::after {
-  content: '';
-  position: absolute;
-  width: 13px;
-  height: 13px;
-  border: solid var(--bd-muted);
-}
-.guides::before { left: -1px; top: -1px; border-width: 1px 0 0 1px; }
-.guides::after { right: -1px; bottom: -1px; border-width: 0 1px 1px 0; }
 
 .solar {
   position: absolute;
@@ -171,35 +162,19 @@ onBeforeUnmount(() => {
   object-fit: contain;
   opacity: var(--bd-solar-opacity);
 }
-.alternate-solar .solar { transform: translateX(34px) rotate(-12deg); opacity: .78; }
-.can-animate .solar { transition: transform .65s, opacity .6s; }
-
 .portrait {
   position: absolute;
-  right: -2%;
+  right: var(--frame-right);
   bottom: -7%;
-  width: 99%;
-  height: 108%;
+  width: calc(100% - var(--frame-right) * 2);
+  height: 105%;
   object-fit: contain;
   object-position: right bottom;
+  opacity: 0;
   pointer-events: none;
 }
-.can-animate .portrait { transition: opacity .6s, transform .7s; }
-.profile { opacity: 0; transform: translateX(14px); }
-.show-profile .main { opacity: 0; transform: translateX(-12px); }
-.show-profile .profile { opacity: 1; transform: none; }
-
-.trail {
-  z-index: 1;
-  filter: blur(3px);
-  animation: portrait-trail .8s ease-out both;
-}
-
-@keyframes portrait-trail {
-  0% { opacity: 0; transform: translateX(20px); }
-  35% { opacity: .28; transform: translateX(-40px); }
-  100% { opacity: 0; transform: translateX(-86px); }
-}
+.can-animate .portrait { transition: opacity .85s; }
+.portrait.is-visible { opacity: 1; }
 
 .figure-index, .figure-label {
   position: absolute;
@@ -208,7 +183,7 @@ onBeforeUnmount(() => {
   color: var(--bd-muted);
   font: 10px var(--bd-mono);
 }
-.figure-index { left: 10%; }
+.figure-index { left: calc(var(--frame-left) + 1%); }
 .figure-label { right: 0; font-size: 9px; writing-mode: vertical-rl; letter-spacing: .12em; }
 
 @media (min-width: 1600px) {
@@ -221,6 +196,9 @@ onBeforeUnmount(() => {
 
 @media (max-width: 760px) {
   .visual {
+    --frame-top: 8%;
+    --frame-left: 8%;
+    --frame-bottom: 4%;
     position: relative;
     right: auto;
     top: auto;
@@ -230,9 +208,8 @@ onBeforeUnmount(() => {
     margin: 5px 0 0 -6px;
   }
 
-  .portrait { width: 98%; height: 106%; right: -2%; bottom: -6%; }
+  .portrait { height: 104%; bottom: -6%; }
   .solar { top: 1%; left: 3%; width: 92%; height: 98%; }
-  .guides { inset: 8% 3% 7% 8%; }
   .figure-index, .figure-label { font-size: 8px; }
 }
 </style>

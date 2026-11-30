@@ -23,7 +23,7 @@
 }
 
 html[data-theme='light'] {
-  --bd-bg: #f2efe8;
+  --bd-bg: #f0eee7;
   --bd-text: #20201d;
   --bd-muted: #66635b;
   --bd-accent: #a93e17;
@@ -32,7 +32,6 @@ html[data-theme='light'] {
   --bd-primary-text: #fff;
   --bd-geometry: #983c1c;
   --bd-solar-opacity: .9;
-  --bd-fade: transparent;
 }
 
 @media (max-width: 1100px) {
@@ -68,7 +67,7 @@ html[data-theme='light'] {
   text-transform: uppercase;
 }
 
-:is(#home, #about, #work, #experience, #contact) {
+:is(#home, #about, #work, #capabilities, #experience, #contact) {
   scroll-margin-top: 84px;
 }
 

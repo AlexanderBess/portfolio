@@ -1,6 +1,6 @@
 <template>
   <section id="home" class="bd-surface" aria-labelledby="hero-title">
-    <div class="hero bd-wrap" :lang="locale">
+    <div ref="hero" class="hero bd-wrap" :lang="locale">
       <div class="meta bd-mono">
         <span class="availability">
           <span class="dot" aria-hidden="true"></span>{{ t('betweenDimensions.hero.availability') }}
@@ -28,27 +28,39 @@
           </div>
         </div>
 
-        <HeroVisual :mode="mode" />
+        <HeroVisual :mode="mode" :animate="canAnimate" @build-settled="buildSettled = true" />
       </div>
 
       <div class="hero-footer">
         <div class="experience">
           <strong>{{ experienceYears }}+</strong>
-          <span>
-            {{ t('betweenDimensions.hero.experienceLineOne') }}<br />
-            {{ t('betweenDimensions.hero.experienceLineTwo') }}
-          </span>
+          <span>{{ t('betweenDimensions.hero.experience') }}</span>
         </div>
 
-        <div class="mode-switch">
-          <span class="switch-label" aria-hidden="true">{{ t('betweenDimensions.hero.explore') }}</span>
-          <div class="modes" role="group" :aria-label="t('betweenDimensions.hero.modeGroup')">
+        <div
+          ref="modeControls"
+          class="mode-switch"
+          role="group"
+          :aria-label="t('betweenDimensions.hero.modeGroup')"
+          @focusin="onControlFocus"
+          @focusout="onControlBlur"
+        >
+          <button
+            class="play-toggle"
+            type="button"
+            :disabled="reducedMotion"
+            :aria-label="t(userPaused || reducedMotion ? 'betweenDimensions.hero.play' : 'betweenDimensions.hero.pause')"
+            @click="userPaused = !userPaused"
+          >
+            <span aria-hidden="true">{{ userPaused || reducedMotion ? '▷' : 'Ⅱ' }}</span>
+          </button>
+          <div class="modes">
             <button
               v-for="item in coreModes"
               :key="item"
               type="button"
               :aria-pressed="mode === item"
-              @click="mode = item"
+              @click="selectMode(item)"
             >
               <span aria-hidden="true">{{ modeNumbers[item] }} / </span>{{ t(`betweenDimensions.modes.${item}`) }}
             </button>
@@ -64,7 +76,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { portfolioData } from '@/data/portfolioData'
 import HeroVisual from './HeroVisual.vue'
@@ -72,7 +84,96 @@ import { coreModes, modeNumbers, type CoreMode } from './engineeringCore'
 
 const { t, locale } = useI18n()
 const { email, experienceYears } = portfolioData.personalInfo
+const dwellDuration = 6000
+const visibleThreshold = .15
+const hero = ref<HTMLElement>()
+const modeControls = ref<HTMLElement>()
 const mode = ref<CoreMode>('build')
+const buildSettled = ref(false)
+const userPaused = ref(false)
+const keyboardFocus = ref(false)
+const inView = ref(false)
+const pageVisible = ref(!document.hidden)
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+const reducedMotion = ref(motionPreference.matches)
+const canAnimate = computed(() => inView.value && pageVisible.value && !reducedMotion.value)
+const canPlay = computed(() => canAnimate.value && buildSettled.value && !userPaused.value && !keyboardFocus.value)
+
+let observer: IntersectionObserver | undefined
+let frame: number | undefined
+let lastTime: number | undefined
+let elapsed = 0
+
+function renderProgress() {
+  modeControls.value?.style.setProperty('--mode-progress', String(elapsed / dwellDuration))
+}
+
+function selectMode(nextMode: CoreMode) {
+  mode.value = nextMode
+  elapsed = 0
+  lastTime = undefined
+  renderProgress()
+}
+
+function stopPlayback() {
+  if (frame !== undefined) cancelAnimationFrame(frame)
+  frame = undefined
+  lastTime = undefined
+}
+
+function tick(now: number) {
+  frame = undefined
+  if (!canPlay.value) return
+
+  if (lastTime !== undefined) elapsed += now - lastTime
+  if (elapsed >= dwellDuration) {
+    const nextIndex = (coreModes.indexOf(mode.value) + 1) % coreModes.length
+    selectMode(coreModes[nextIndex])
+  } else {
+    renderProgress()
+  }
+  lastTime = now
+  frame = requestAnimationFrame(tick)
+}
+
+watch(canPlay, playing => {
+  if (!playing) stopPlayback()
+  else if (frame === undefined) frame = requestAnimationFrame(tick)
+}, { flush: 'sync' })
+
+function onControlFocus(event: FocusEvent) {
+  keyboardFocus.value = event.target instanceof HTMLElement && event.target.matches(':focus-visible')
+}
+
+function onControlBlur(event: FocusEvent) {
+  if (!modeControls.value?.contains(event.relatedTarget as Node | null)) keyboardFocus.value = false
+}
+
+function syncVisibility() {
+  pageVisible.value = !document.hidden
+}
+
+function syncMotion() {
+  reducedMotion.value = motionPreference.matches
+}
+
+onMounted(() => {
+  if ('IntersectionObserver' in window && hero.value) {
+    observer = new IntersectionObserver(([entry]) => {
+      inView.value = entry.intersectionRatio >= visibleThreshold
+    }, { threshold: visibleThreshold })
+    observer.observe(hero.value)
+  }
+  document.addEventListener('visibilitychange', syncVisibility)
+  motionPreference.addEventListener('change', syncMotion)
+})
+
+onBeforeUnmount(() => {
+  stopPlayback()
+  observer?.disconnect()
+  document.removeEventListener('visibilitychange', syncVisibility)
+  motionPreference.removeEventListener('change', syncMotion)
+})
 </script>
 
 <style scoped>
@@ -173,21 +274,44 @@ const mode = ref<CoreMode>('build')
   background: var(--bd-bg);
 }
 
-.experience { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.experience { display: flex; align-items: center; gap: 12px; }
 .experience strong { font-size: 30px; font-weight: 650; letter-spacing: -.06em; line-height: 1; }
 .experience span { color: var(--bd-muted); font: 10px/1.45 var(--bd-mono); text-transform: uppercase; }
-.mode-switch { display: flex; align-items: center; gap: 18px; }
-.switch-label { color: var(--bd-muted); font: 9px var(--bd-mono); letter-spacing: .08em; }
+.mode-switch { display: flex; align-items: center; gap: 12px; }
+.play-toggle {
+  color: var(--bd-muted);
+  border: 1px solid var(--bd-line);
+  font: 15px var(--bd-mono);
+  min-height: 44px;
+  min-width: 38px;
+}
+.play-toggle:disabled { opacity: .55; }
+.play-toggle:not(:disabled):hover { color: var(--bd-accent); }
 .modes { display: flex; gap: 16px; }
 .modes button {
-  padding: 7px 0;
+  position: relative;
+  min-height: 44px;
+  padding: 11px 0 7px;
   color: var(--bd-muted);
   font: 10px var(--bd-mono);
   text-transform: uppercase;
-  border-bottom: 1px solid transparent;
   white-space: nowrap;
 }
-.modes button[aria-pressed='true'] { color: var(--bd-accent); border-color: var(--bd-accent); }
+.modes button::before,
+.modes button::after {
+  position: absolute;
+  content: '';
+  inset: 4px 0 auto;
+  height: 1px;
+  background: var(--bd-line);
+}
+.modes button[aria-pressed='true'] { color: var(--bd-text); }
+.modes button[aria-pressed='true']::after {
+  height: 2px;
+  background: var(--bd-accent);
+  transform: scaleX(var(--mode-progress, 0));
+  transform-origin: left;
+}
 .modes button:hover { color: var(--bd-text); }
 
 .scroll-link { color: var(--bd-muted); font: 10px var(--bd-mono); white-space: nowrap; }
@@ -202,7 +326,7 @@ const mode = ref<CoreMode>('build')
   .stage { min-height: 550px; }
   .copy { width: 63%; }
   .headline { font-size: clamp(55px, 7.4vw, 88px); }
-  .switch-label, .scroll-link { display: none; }
+  .scroll-link { display: none; }
 }
 
 @media (min-width: 761px) and (max-width: 900px) {
@@ -212,6 +336,7 @@ const mode = ref<CoreMode>('build')
 @media (max-width: 760px) {
   .hero { height: auto; min-height: 0; max-height: none; }
   .meta { padding-top: 20px; gap: 6px; font-size: 8px; line-height: 9px; letter-spacing: .035em; }
+  .meta > :last-child { white-space: nowrap; }
   .stage { flex-direction: column; align-items: stretch; min-height: 0; }
   .copy { width: 100%; padding: 29px 0 0; }
   .kicker { font-size: 9px; margin-bottom: 14px; }
@@ -224,14 +349,15 @@ const mode = ref<CoreMode>('build')
   .hero-footer { flex-direction: column; align-items: stretch; gap: 15px; padding: 13px 0 17px; min-height: 0; }
   .experience strong { font-size: 25px; }
   .experience span { font-size: 9px; }
-  .mode-switch { justify-content: space-between; gap: 10px; }
-  .switch-label { display: block; font-size: 8px; }
-  .modes { gap: 14px; }
-  .modes button { font-size: 9px; min-height: 36px; }
+  .mode-switch { justify-content: space-between; gap: 8px; }
+  .play-toggle { min-width: 32px; }
+  .modes { gap: 10px; }
+  .modes button { font-size: 9px; }
 }
 
 @media (max-width: 360px) {
-  .mode-switch { flex-wrap: wrap; }
-  .modes { gap: 10px; }
+  .mode-switch { gap: 5px; }
+  .modes { gap: 6px; }
+  .modes button { font-size: 8px; }
 }
 </style>
