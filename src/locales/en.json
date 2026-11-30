@@ -25,6 +25,40 @@
       "switchTo": "Switch to"
     }
   },
+  "betweenDimensions": {
+    "header": {
+      "home": "{name} — Home",
+      "role": "Independent Product Engineer",
+      "work": "Work",
+      "about": "About",
+      "contact": "Let's talk",
+      "switchLanguage": "Switch to Russian",
+      "lightTheme": "Light theme"
+    },
+    "hero": {
+      "availability": "Available for projects",
+      "kicker": "Independent product engineer · Web & AI",
+      "firstLine": "Built with",
+      "secondLine": "precision.",
+      "thirdLine": "Designed with",
+      "fourthLine": "purpose.",
+      "description": "I build web applications, digital products and practical AI solutions — from complex interfaces to working MVPs.",
+      "discuss": "Discuss a project",
+      "work": "Selected work",
+      "experienceLineOne": "Years of commercial",
+      "experienceLineTwo": "engineering experience",
+      "explore": "Explore the core",
+      "modeGroup": "Engineering core mode",
+      "scroll": "Scroll to explore",
+      "portraitAlt": "Alex Bessmelcev, editorial portrait",
+      "profileAlt": "Alex Bessmelcev in profile"
+    },
+    "modes": {
+      "build": "Build",
+      "optimize": "Optimize",
+      "automate": "Automate"
+    }
+  },
   "bento": {
     "hero": {
       "badge": "{years}+ years of experience",

@@ -1,23 +1,13 @@
 <template>
-  <section class="mx-auto w-full max-w-6xl px-4 pb-12 text-theme-text sm:px-6">
+  <section id="about" tabindex="-1" aria-labelledby="about-title" class="mx-auto w-full max-w-6xl px-4 pb-12 text-theme-text sm:px-6">
     <BentoGrid>
-      <!-- ═══ Hero ═══ -->
-      <BentoCard v-reveal :col-span="2" :row-span="2" glow-color="rgba(0, 242, 254, 0.12)">
-        <ThreeHeroScene />
-        <p class="mb-3 inline-flex w-fit items-center gap-2 rounded-md border border-theme-border px-3 py-1 text-xs uppercase tracking-widest text-theme-muted">
-          <Sparkles class="h-3.5 w-3.5" />
-          {{ t('bento.hero.badge', { years: personalInfo.experienceYears }) }}
-        </p>
-
-        <h1 class="text-4xl font-bold leading-tight sm:text-5xl">
-          {{ personalInfo.name }}
-        </h1>
-        <h2 class="mt-2 text-xl font-medium text-primary-500">
-          {{ t('bento.hero.title') }}
+      <!-- ═══ About ═══ -->
+      <BentoCard v-reveal :col-span="2" :row-span="2">
+        <h2 id="about-title" class="mb-4 flex items-center gap-2.5 text-base font-semibold">
+          <UserRound class="h-5 w-5 text-primary-500" aria-hidden="true" />
+          {{ t('bento.about.title') }}
         </h2>
-        <p class="mt-4 max-w-md text-sm leading-relaxed text-theme-muted">
-          {{ t('bento.hero.subtitle') }}
-        </p>
+        <p class="text-sm leading-relaxed text-theme-muted">{{ t('bento.about.text') }}</p>
 
         <div class="mt-auto flex flex-wrap gap-3 pt-8">
           <a
@@ -117,13 +107,6 @@
       </BentoCard>
 
       <!-- ═══ About ═══ -->
-      <BentoCard v-reveal="60" :col-span="2">
-        <CardHeading :icon="UserRound" :title="t('bento.about.title')" />
-        <p class="text-sm leading-relaxed text-theme-muted">
-          {{ t('bento.about.text') }}
-        </p>
-      </BentoCard>
-
       <!-- ═══ Interests ═══ -->
       <BentoCard
         v-for="(interest, i) in interests"
@@ -147,7 +130,7 @@
 
 <script setup lang="ts">
 import type { Component, FunctionalComponent } from 'vue'
-import { computed, defineAsyncComponent, h } from 'vue'
+import { computed, h } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Camera,
@@ -160,7 +143,6 @@ import {
   Linkedin,
   Mail,
   Send,
-  Sparkles,
   Trophy,
   UserRound,
   Wrench,
@@ -170,9 +152,6 @@ import BentoCard, { type BentoColSpan } from './BentoCard.vue'
 import PhotoCard from './PhotoCard.vue'
 import { portfolioData, type InterestIcon, type Skills } from '@/data/portfolioData'
 import { getCvUrl, getCvFilename } from '@/utils/cv'
-
-// Lazy chunk: keeps three.js out of the main bundle
-const ThreeHeroScene = defineAsyncComponent(() => import('./ThreeHeroScene.vue'))
 
 const { t, locale } = useI18n()
 const { personalInfo, skills, interests, awards } = portfolioData

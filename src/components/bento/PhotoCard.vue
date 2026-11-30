@@ -1,19 +1,19 @@
 <template>
   <div
     ref="cardRef"
-    class="photo-card group relative overflow-hidden rounded-2xl lg:col-span-1 lg:aspect-square"
+    class="photo-card group relative aspect-[3/4] overflow-hidden rounded-2xl lg:col-span-1 lg:aspect-square"
     @mousemove="onMouseMove"
     @mouseleave="onMouseLeave"
   >
-    <!-- Above the fold → eager + high priority (LCP candidate) -->
     <img
+      v-if="loadPhoto"
       :src="portraitUrl"
       :alt="personalInfo.name"
       width="1000"
       height="1200"
-      fetchpriority="high"
+      loading="lazy"
       decoding="async"
-      class="aspect-[3/4] h-full w-full object-cover object-top lg:aspect-auto"
+      class="absolute inset-0 h-full w-full object-cover object-top"
     />
 
     <div class="photo-card__glare pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" aria-hidden="true" />
@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { portfolioData } from '@/data/portfolioData'
 // Imported so Vite bundles and hashes the asset — raw /src paths only work in dev and 404 in production
 import portraitUrl from '@/assets/images/PNG/me.png'
@@ -33,6 +33,8 @@ const { personalInfo } = portfolioData
 const MAX_TILT_DEG = 9
 
 const cardRef = ref<HTMLDivElement | null>(null)
+const loadPhoto = ref(false)
+let photoObserver: IntersectionObserver | undefined
 let rafId = 0
 
 const reducedMotion =
@@ -64,7 +66,25 @@ function onMouseLeave(): void {
   card.style.setProperty('--tilt-y', '0deg')
 }
 
-onBeforeUnmount(() => cancelAnimationFrame(rafId))
+onMounted(() => {
+  if (!cardRef.value || !('IntersectionObserver' in window)) {
+    loadPhoto.value = true
+    return
+  }
+
+  // Native lazy loading can fetch this large, below-the-fold photo during hero startup.
+  photoObserver = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return
+    loadPhoto.value = true
+    photoObserver?.disconnect()
+  }, { rootMargin: '250px 0px' })
+  photoObserver.observe(cardRef.value)
+})
+
+onBeforeUnmount(() => {
+  photoObserver?.disconnect()
+  cancelAnimationFrame(rafId)
+})
 </script>
 
 <style scoped>

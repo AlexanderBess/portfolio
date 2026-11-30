@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 interface ImportMetaEnv {
     /** AI twin backend endpoint; when unset, the client-side mock is used. */
     readonly VITE_AI_TWIN_ENDPOINT?: string;

@@ -1,5 +1,5 @@
 <template>
-  <section id="contact" class="mx-auto w-full max-w-6xl px-4 py-12 text-theme-text sm:px-6">
+  <section id="contact" tabindex="-1" class="mx-auto w-full max-w-6xl px-4 py-12 text-theme-text sm:px-6">
     <BentoCard v-reveal glow-color="rgba(0, 242, 254, 0.12)">
       <div class="flex flex-col items-center gap-6 py-10 text-center sm:py-14">
         <h2 class="max-w-2xl text-3xl font-bold leading-tight sm:text-4xl">

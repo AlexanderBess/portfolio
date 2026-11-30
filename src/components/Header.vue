@@ -1,537 +1,307 @@
 <template>
-  <header class="header">
-    <nav class="header__nav" :aria-label="t('header.a11y.mainNav')">
-      <div class="header__container">
-        <!-- CV Download -->
-        <a
-          :href="cvUrl"
-          :download="cvFilename"
-          class="header__cv-btn"
-          :aria-label="t('cv.downloadAria')"
-          :title="t('cv.downloadAria')"
-        >
-          <span class="header__cv-icon">
-            <Download class="header__cv-icon-svg" aria-hidden="true" />
+  <header class="header-shell bd-surface" :class="{ scrolled }">
+    <div class="header-frame">
+      <div class="header-bar bd-wrap">
+        <RouterLink class="brand" to="#top" aria-current-value="false" :aria-label="t('betweenDimensions.header.home', { name })">
+          <img :src="logo" width="54" height="43" alt="" />
+          <span class="wordmark">
+            <b>{{ name }}</b>
+            <small>{{ t('betweenDimensions.header.role') }}</small>
           </span>
-          <span class="header__cv-btn-text">{{ t('cv.downloadLabel') }}</span>
-        </a>
+        </RouterLink>
 
-        <!-- Mode Switcher: desktop status variant (center) -->
-        <ModeSwitcher variant="status" />
+        <nav class="desktop-nav" :aria-label="t('header.a11y.mainNav')">
+          <RouterLink v-for="item in navigation" :key="item.hash" :to="item.hash" aria-current-value="false">
+            <small aria-hidden="true">{{ item.number }}</small>{{ t(item.label) }}
+          </RouterLink>
+        </nav>
 
-
-        <!-- Right Side Controls -->
-        <div class="header__controls">
-          <!-- Mode Switcher: mobile icon variant (mode / theme / menu row) -->
-          <ModeSwitcher variant="icon" />
-
-          <!-- Theme Toggle Button -->
+        <div class="tools">
           <button
+            type="button"
+            class="language"
+            :aria-label="t('betweenDimensions.header.switchLanguage')"
+            @click="toggleLanguage"
+          >
+            EN / RU
+          </button>
+
+          <button
+            type="button"
+            class="theme-toggle"
+            :aria-label="t('betweenDimensions.header.lightTheme')"
+            :aria-pressed="isLight"
+            :title="t(isLight ? 'header.a11y.darkMode' : 'header.a11y.lightMode')"
             @click="toggleTheme"
-            class="header__theme-toggle"
-            :title="isDark ? t('header.a11y.lightMode') : t('header.a11y.darkMode')"
-            :aria-label="isDark ? t('header.a11y.lightMode') : t('header.a11y.darkMode')"
-            :aria-pressed="isDark"
           >
-            <svg 
-              class="header__theme-icon"
-              :class="{ 'header__theme-icon--sun': isDark, 'header__theme-icon--moon': !isDark }"
-              fill="none" 
-              stroke="currentColor" 
-              viewBox="0 0 24 24"
-            >
-              <template v-if="isDark">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
-              </template>
-              <template v-else>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
-              </template>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M20 4l-2 2M6 18l-2 2" />
             </svg>
           </button>
 
-          <!-- Language Switcher -->
-          <div class="header__lang-switcher">
-            <button
-              @click="changeLanguage('en')"
-              :class="['header__lang-btn', { 'header__lang-btn--active': locale === 'en' }]"
-              :aria-pressed="locale === 'en'"
-              aria-label="Switch to English"
-              lang="en"
-            >
-              EN
-            </button>
-            <button
-              @click="changeLanguage('ru')"
-              :class="['header__lang-btn', { 'header__lang-btn--active': locale === 'ru' }]"
-              :aria-pressed="locale === 'ru'"
-              aria-label="Переключить на русский"
-              lang="ru"
-            >
-              RU
-            </button>
-          </div>
+          <a
+            class="cv-icon"
+            :href="cvUrl"
+            :download="cvFilename"
+            :aria-label="t('cv.downloadAria')"
+            :title="t('cv.downloadLabel')"
+          >
+            <Download :size="16" :stroke-width="1.5" aria-hidden="true" />
+          </a>
 
-          <!-- Mobile Menu Toggle -->
+          <RouterLink class="talk" to="#contact" aria-current-value="false">
+            {{ t('betweenDimensions.header.contact') }} <span aria-hidden="true">↗</span>
+          </RouterLink>
+
           <button
-            @click="toggleMobileMenu"
-            class="header__mobile-toggle"
-            :aria-label="isMobileMenuOpen ? t('header.a11y.closeMenu') : t('header.a11y.openMenu')"
-            :aria-expanded="isMobileMenuOpen"
+            ref="menuButton"
+            type="button"
+            class="menu-toggle"
+            :aria-label="t(menuOpen ? 'header.a11y.closeMenu' : 'header.a11y.openMenu')"
+            :aria-expanded="menuOpen"
             aria-controls="mobile-menu"
+            @click="menuOpen = !menuOpen"
           >
-            <svg class="header__mobile-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path v-if="menuOpen" d="M5 5l14 14M19 5 5 19" />
+              <path v-else d="M3 7h18M3 12h18M3 17h18" />
             </svg>
           </button>
         </div>
       </div>
 
-      <!-- Mobile menu -->
-      <div v-if="isMobileMenuOpen" id="mobile-menu" class="header__mobile-menu">
-        <a href="#home" class="header__mobile-link" @click="onNavLinkClick">{{ t('header.nav.home') }}</a>
-        <a href="#experience" class="header__mobile-link" @click="onNavLinkClick">{{ t('header.nav.experience') }}</a>
-        <a href="#contact" class="header__mobile-link" @click="onNavLinkClick">{{ t('header.nav.contact') }}</a>
-        
-        <!-- Mobile Language Switcher -->
-        <div class="header__mobile-lang">
-          <button
-            @click="changeLanguage('en')"
-            :class="['header__mobile-lang-btn', { 'header__mobile-lang-btn--active': locale === 'en' }]"
-          >
-            EN
-          </button>
-          <button
-            @click="changeLanguage('ru')"
-            :class="['header__mobile-lang-btn', { 'header__mobile-lang-btn--active': locale === 'ru' }]"
-          >
-            RU
-          </button>
-        </div>
-      </div>
-    </nav>
+      <nav
+        v-show="menuOpen"
+        id="mobile-menu"
+        class="mobile-menu"
+        :aria-label="t('header.a11y.mainNav')"
+      >
+        <RouterLink v-for="item in navigation" :key="item.hash" :to="item.hash" aria-current-value="false" @click="closeMenu()">
+          <span aria-hidden="true">{{ item.number }} / </span>{{ t(item.label) }}
+        </RouterLink>
+        <a :href="cvUrl" :download="cvFilename" @click="closeMenu(true)">
+          {{ t('cv.downloadLabel') }}
+        </a>
+        <RouterLink class="talk" to="#contact" aria-current-value="false" @click="closeMenu()">
+          {{ t('betweenDimensions.header.contact') }} <span aria-hidden="true">↗</span>
+        </RouterLink>
+      </nav>
+    </div>
   </header>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Download } from 'lucide-vue-next'
-import ModeSwitcher from './ModeSwitcher.vue'
-import { useViewMode } from '@/composables/useViewMode'
-import { getCvUrl, getCvFilename } from '@/utils/cv'
+import { portfolioData } from '@/data/portfolioData'
+import { getCvFilename, getCvUrl } from '@/utils/cv'
 
-// --- GLOBAL APP STATE ---
 const { t, locale } = useI18n()
-const { setMode } = useViewMode()
-const isMobileMenuOpen = ref(false)
-const isDark = ref(true)
-
-/** CV download always matches the active UI language (EN/RU). */
+const { name } = portfolioData.personalInfo
+const navigation = [
+  { number: '01', hash: '#work', label: 'betweenDimensions.header.work' },
+  { number: '03', hash: '#about', label: 'betweenDimensions.header.about' },
+]
 const cvUrl = computed(() => getCvUrl(locale.value))
 const cvFilename = computed(() => getCvFilename(locale.value))
+const isLight = ref(document.documentElement.dataset.theme === 'light')
+const logo = computed(() =>
+  `${import.meta.env.BASE_URL}between-dimensions/logo-${isLight.value ? 'light' : 'dark'}.svg`,
+)
 
-/**
- * MOBILE NAVIGATION
- * Handlers for toggling the responsive menu overlay.
- */
-const toggleMobileMenu = () => {
-  isMobileMenuOpen.value = !isMobileMenuOpen.value
+const scrolled = ref(false)
+const menuOpen = ref(false)
+const menuButton = ref<HTMLButtonElement>()
+const mobile = window.matchMedia('(max-width: 760px)')
+
+function toggleLanguage() {
+  const language = locale.value === 'ru' ? 'en' : 'ru'
+  locale.value = language
+  localStorage.setItem('locale', language)
+  document.documentElement.lang = language
 }
 
-/** Anchor targets live in resume mode — switch back before the browser scrolls. */
-const onNavLinkClick = () => {
-  setMode('resume')
-  isMobileMenuOpen.value = false
+function toggleTheme() {
+  isLight.value = !isLight.value
+  const theme = isLight.value ? 'light' : 'dark'
+  localStorage.setItem('theme', theme)
+  document.documentElement.dataset.theme = theme
+  document.documentElement.classList.toggle('dark', !isLight.value)
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    ?.setAttribute('content', isLight.value ? '#f2efe8' : '#121210')
 }
 
-/**
- * INTERNATIONALIZATION (i18n)
- * Switches app language and persists the choice in LocalStorage.
- */
-const changeLanguage = (lang: string) => {
-  locale.value = lang
-  localStorage.setItem('locale', lang)
-  document.documentElement.lang = lang // Keep <html lang> in sync for SR/SEO
-  isMobileMenuOpen.value = false // Auto-close menu after selection
+function closeMenu(restoreFocus = false) {
+  menuOpen.value = false
+  if (restoreFocus) menuButton.value?.focus()
 }
 
-/**
- * THEME ENGINE
- * Orchestrates theme switching across different layers:
- * 1. Vue reactive state (isDark)
- * 2. LocalStorage persistence
- * 3. Native DOM attributes (data-theme)
- * 4. Specific component class overrides
- */
-const toggleTheme = () => {
-  isDark.value = !isDark.value
-  const themeMode = isDark.value ? 'dark' : 'light'
-
-  localStorage.setItem('theme', themeMode)
-
-  // Update root element for global CSS variables access
-  document.documentElement.setAttribute('data-theme', themeMode)
-  document.documentElement.classList.toggle('dark', isDark.value)
-
-  // --- PORTFOLIO-SPECIFIC THEME SYNC ---
-  // Ensuring the portfolio block receives proper styling context
-  const portfolioElement = document.querySelector('.portfolio')
-  if (portfolioElement) {
-    portfolioElement.classList.toggle('portfolio--dark', isDark.value)
-    portfolioElement.classList.toggle('portfolio--light', !isDark.value)
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && menuOpen.value) {
+    event.preventDefault()
+    closeMenu(true)
   }
 }
 
-/**
- * INITIALIZATION (Hydration)
- * Restores user preferences from LocalStorage upon component mount.
- */
+function syncScroll() {
+  scrolled.value = window.scrollY > 65
+}
+
+function onViewportChange() {
+  if (!mobile.matches) closeMenu()
+}
+
 onMounted(() => {
-  const savedTheme = localStorage.getItem('theme')
+  syncScroll()
+  window.addEventListener('scroll', syncScroll, { passive: true })
+  window.addEventListener('keydown', onKeydown)
+  mobile.addEventListener('change', onViewportChange)
+})
 
-  // Logic defaults to 'dark' if no preference is found
-  if (savedTheme === 'light') {
-    isDark.value = false
-    document.documentElement.setAttribute('data-theme', 'light')
-    document.documentElement.classList.remove('dark')
-
-    const portfolioElement = document.querySelector('.portfolio')
-    if (portfolioElement) {
-      portfolioElement.classList.add('portfolio--light')
-    }
-  } else {
-    // Default or Dark preference
-    isDark.value = true
-    document.documentElement.setAttribute('data-theme', 'dark')
-    document.documentElement.classList.add('dark')
-
-    const portfolioElement = document.querySelector('.portfolio')
-    if (portfolioElement) {
-      portfolioElement.classList.add('portfolio--dark')
-    }
-  }
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', syncScroll)
+  window.removeEventListener('keydown', onKeydown)
+  mobile.removeEventListener('change', onViewportChange)
 })
 </script>
 
-<style lang="scss">
-@use 'sass:map';
-@use '../styles/variables' as *;
-@use '../styles/utilities' as *;
-
-.header {
-  position: fixed;
+<style scoped>
+.header-shell {
+  position: sticky;
   top: 0;
-  left: 0;
-  width: 100%;
-  z-index: z('fixed');
-  background: var(--bg-surface);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--border-primary);
-  transition: var(--theme-transition);
+  z-index: 20;
+  height: 96px;
+  pointer-events: none;
+}
 
-  &__nav {
-    max-width: map.get($breakpoints, 'wide');
-    margin: 0 auto;
-    padding: 0 spacing('lg');
-    padding-top: spacing('md');
-    padding-bottom: spacing('md');
-  }
+.header-frame {
+  position: relative;
+  padding-top: 22px;
+  transition: padding-top .25s;
+}
 
-  &__container {
-    @include flex-between();
-    @media (min-width: 768px) { 
-      display: grid;
-      grid-template-columns: 150px auto auto;
-    }
-  }
+.header-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 30px;
+  height: 74px;
+  border-bottom: 1px solid var(--bd-line);
+  pointer-events: auto;
+  transition: height .25s, background-color .25s, box-shadow .25s;
+}
 
-  // Same family as __theme-toggle / __mobile-toggle: a 38px round icon
-  // button at rest. On tablet-up hover it grows into a pill and reveals
-  // the "Download CV" label; the icon does a full roll as it settles in.
-  &__cv-btn {
-    display: inline-flex;
-    align-items: center;
-    width: 38px;
-    height: 38px;
+.brand {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 13px;
+}
+
+.brand img {
+  flex: none;
+  width: 54px;
+  height: 43px;
+}
+
+.wordmark { display: grid; gap: 4px; }
+.wordmark b { font-size: 12px; letter-spacing: .045em; font-weight: 650; text-transform: uppercase; }
+.wordmark small { font-size: 10px; color: var(--bd-muted); }
+
+.desktop-nav { display: flex; align-items: center; gap: 28px; }
+.desktop-nav a { font-size: 13px; font-weight: 500; white-space: nowrap; }
+.desktop-nav small { color: var(--bd-muted); font: 9px var(--bd-mono); margin-right: 5px; }
+
+.tools {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 20px;
+}
+
+.tools button { font: 11px var(--bd-mono); min-height: 44px; }
+.language { min-width: 44px; white-space: nowrap; }
+.theme-toggle, .cv-icon { display: grid; min-height: 44px; place-items: center; width: 32px; }
+.theme-toggle svg { width: 18px; height: 18px; }
+
+.talk {
+  border-bottom: 1px solid var(--bd-accent);
+  padding: 8px 0;
+  color: var(--bd-accent);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.desktop-nav a:hover, .tools button:hover, .cv-icon:hover { color: var(--bd-accent); }
+.menu-toggle, .mobile-menu { display: none; }
+
+.scrolled { background-color: transparent; }
+.scrolled .header-frame { padding-top: 12px; }
+.scrolled .header-bar {
+  background: var(--bd-panel);
+  border: 1px solid var(--bd-line);
+  box-shadow: 0 8px 24px #00000012;
+  height: 60px;
+  padding-inline: 20px;
+  width: min(100% - 48px, 1100px);
+}
+.scrolled .wordmark small { display: none; }
+
+@media (max-width: 1100px) {
+  .header-bar { gap: 15px; }
+  .desktop-nav { gap: 16px; }
+  .tools { gap: 12px; }
+  .wordmark small { display: none; }
+}
+
+@media (max-width: 760px) {
+  .header-shell { height: 69px; }
+  .header-frame { padding-top: 4px; }
+  .header-bar { display: flex; justify-content: space-between; height: 65px; gap: 8px; }
+  .brand { gap: 7px; }
+  .brand img { width: 44px; height: 36px; }
+  .wordmark b { max-width: 82px; font-size: 10px; line-height: 1.25; }
+  .desktop-nav, .cv-icon, .tools .talk { display: none; }
+  .tools { gap: 9px; }
+  .menu-toggle { display: grid; place-items: center; width: 34px; }
+  .menu-toggle svg { width: 22px; }
+
+  .scrolled { background-color: var(--bd-bg); }
+  .scrolled .header-frame { padding-top: 0; }
+  .scrolled .header-bar {
+    width: calc(100% - 2 * var(--bd-gutter));
     padding: 0;
-    border-radius: 999px;
-    background: var(--chip-bg);
-    border: 1px solid var(--card-border);
-    color: var(--text-secondary);
-    text-decoration: none;
-    overflow: hidden;
-    white-space: nowrap;
-    transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s ease, background-color 0.3s ease;
-
-    &:hover {
-      border-color: var(--card-border-hover);
-      background-color: var(--card-bg);
-    }
-
-    &:active {
-      transform: scale(0.94);
-    }
-
-    @include tablet-up {
-      &:hover {
-        width: 145px;
-      }
-
-      &:hover .header__cv-icon-svg {
-        transform: rotate(360deg);
-      }
-
-      &:hover .header__cv-btn-text {
-        opacity: 1;
-        transform: translateX(0);
-        color: var(--text-primary);
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      transition: border-color 0.2s ease, background-color 0.2s ease;
-    }
+    height: 61px;
+    background: var(--bd-bg);
+    border: 0;
+    border-bottom: 1px solid var(--bd-line);
+    box-shadow: none;
   }
 
-  &__cv-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 38px;
-    height: 38px;
+  .mobile-menu {
+    display: grid;
+    position: absolute;
+    top: 100%;
+    width: 100%;
+    padding: 8px var(--bd-gutter) 22px;
+    background: var(--bd-bg);
+    border-bottom: 1px solid var(--bd-line);
+    box-shadow: 0 15px 30px #0003;
+    max-height: calc(100dvh - 69px);
+    overflow-y: auto;
+    pointer-events: auto;
   }
 
-  &__cv-icon-svg {
-    width: 18px;
-    height: 18px;
-    transition: transform 0.5s cubic-bezier(0.65, 0, 0.35, 1);
-
-    @media (prefers-reduced-motion: reduce) {
-      transition: none;
-    }
+  .mobile-menu a {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--bd-line);
+    font-size: 24px;
+    letter-spacing: -.04em;
   }
 
-  &__cv-btn-text {
-    padding-right: spacing('md');
-    font-size: font-size('sm');
-    font-weight: 600;
-    opacity: 0;
-    transform: translateX(-6px);
-    transition: opacity 0.25s ease 0.08s, transform 0.25s ease 0.08s;
-
-    @media (prefers-reduced-motion: reduce) {
-      transition: opacity 0.2s ease;
-    }
-  }
-
-  &__nav-list {
-    display: none;
-    align-items: center;
-    gap: spacing('xl');
-
-    @include tablet-up {
-      display: flex;
-    }
-  }
-
-  &__nav-link {
-    color: var(--text-secondary);
-    text-decoration: none;
-    transition: var(--theme-transition);
-
-    &:hover {
-      color: var(--text-primary);
-    }
-  }
-
-  &__controls {
-    @include flex-center();
-    gap: spacing('md');
-  }
-
-  &__theme-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: var(--chip-bg);
-    border: 1px solid var(--card-border);
-    cursor: pointer;
-    transition: border-color 0.3s ease, background-color 0.3s ease, transform 0.2s ease;
-
-    &:hover {
-      border-color: var(--card-border-hover);
-      background-color: var(--card-bg);
-    }
-
-    &:active {
-      transform: scale(0.92);
-    }
-  }
-
-  &__theme-icon {
-    width: 20px;
-    height: 20px;
-    transition: var(--theme-transition);
-
-    &--sun {
-      color: var(--sun-color);
-    }
-
-    &--moon {
-      color: var(--moon-color);
-    }
-  }
-
-  // Monochrome track + pill, matching the ModeSwitcher aesthetic
-  &__lang-switcher {
-    display: none;
-    align-items: center;
-    gap: 2px;
-    padding: 3px;
-    border: 1px solid #dededf;
-    border-radius: 999px;
-    background: #f0f0f2;
-    transition: var(--theme-transition);
-
-    @include tablet-up {
-      display: flex;
-    }
-
-    [data-theme='dark'] & {
-      background: #171717;
-      border-color: #262626;
-    }
-  }
-
-  &__lang-btn {
-    padding: 4px 12px;
-    font-size: font-size('sm');
-    font-weight: 500;
-    border-radius: 999px;
-    background: transparent;
-    border: 1px solid transparent;
-    color: #8a8a93;
-    cursor: pointer;
-    transition: color 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out;
-
-    &:hover {
-      color: #52525b;
-    }
-
-    &--active,
-    &--active:hover {
-      background: #ffffff;
-      border-color: #e6e6e8;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-      color: #18181b;
-    }
-
-    [data-theme='dark'] & {
-      color: #737373;
-
-      &:hover {
-        color: #d4d4d4;
-      }
-
-      &--active,
-      &--active:hover {
-        background: #000000;
-        border-color: #262626;
-        box-shadow: none;
-        color: #ffffff;
-      }
-    }
-  }
-
-  &__mobile-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: var(--chip-bg);
-    border: 1px solid var(--card-border);
-    cursor: pointer;
-    transition: border-color 0.3s ease, background-color 0.3s ease;
-
-    &:hover {
-      border-color: var(--card-border-hover);
-      background-color: var(--card-bg);
-    }
-
-    @include tablet-up {
-      display: none;
-    }
-  }
-
-  &__mobile-icon {
-    width: 24px;
-    height: 24px;
-    color: var(--text-secondary);
-    transition: var(--theme-transition);
-  }
-
-  &__divider {
-    margin-top: spacing('md');
-    border-bottom: 1px solid var(--border-primary);
-    transition: var(--theme-transition);
-  }
-
-  &__mobile-menu {
-    display: block;
-    margin-top: spacing('md');
-    padding-bottom: spacing('md');
-    @include flex-column();
-    gap: spacing('sm');
-
-    @include tablet-up {
-      display: none;
-    }
-  }
-
-  &__mobile-link {
-    display: block;
-    padding: spacing('sm') 0;
-    color: var(--text-secondary);
-    text-decoration: none;
-    transition: var(--theme-transition);
-
-    &:hover {
-      color: var(--text-primary);
-    }
-  }
-
-  &__mobile-lang {
-    @include flex-center();
-    gap: spacing('sm');
-    padding-top: spacing('md');
-    border-top: 1px solid var(--border-primary);
-    transition: var(--theme-transition);
-  }
-
-  &__mobile-lang-btn {
-    padding: spacing('xs') spacing('sm');
-    font-size: font-size('sm');
-    border-radius: radius('sm');
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: var(--theme-transition);
-
-    &:hover {
-      color: var(--text-primary);
-    }
-
-    &--active {
-      background-color: var(--bg-secondary);
-      color: var(--text-primary);
-    }
-  }
+  .mobile-menu .talk { font-size: 16px; }
 }
 </style>

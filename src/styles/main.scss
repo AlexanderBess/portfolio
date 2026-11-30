@@ -1,6 +1,7 @@
 // Import variables and utilities
 @use 'variables' as *;
 @use 'utilities' as *;
+@use 'between-dimensions';
 
 // CSS Custom Properties for theme transitions
 :root {
@@ -93,6 +94,10 @@
 html {
   scroll-behavior: smooth;
   transition: var(--theme-transition);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }
 
 body {

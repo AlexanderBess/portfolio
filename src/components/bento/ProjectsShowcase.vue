@@ -1,5 +1,7 @@
 <template>
   <section
+    id="work"
+    tabindex="-1"
     aria-labelledby="projects-title"
     class="mx-auto w-full max-w-6xl px-4 py-12 text-theme-text sm:px-6"
   >

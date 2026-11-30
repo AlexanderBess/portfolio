@@ -3,6 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preload" as="image" href="%BASE_URL%between-dimensions/portrait-main-mobile.webp" media="(max-width: 480px)" fetchpriority="high" />
+    <link rel="preload" as="image" href="%BASE_URL%between-dimensions/portrait-main.webp" media="(width > 480px)" fetchpriority="high" />
+    <link rel="preload" as="font" type="font/woff2" href="%BASE_URL%between-dimensions/inter.woff2" crossorigin />
+    <meta name="theme-color" content="#121210" />
+    <script>
+      const theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'
+      document.documentElement.dataset.theme = theme
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#121210' : '#f2efe8'
+    </script>
 
     <title>Alex Bessmelcev — Senior Frontend Engineer</title>
     <meta
@@ -10,8 +20,6 @@
       content="Senior Frontend Engineer with 6+ years of experience: Vue.js, Nuxt, React, Next.js, TypeScript, Three.js. High-load web apps, P2P platforms, performance optimization and AI-assisted development."
     />
     <meta name="author" content="Alex Bessmelcev" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b0f" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
     <link rel="canonical" href="https://alex-bes.vercel.app/" />
 
     <!-- Open Graph -->
