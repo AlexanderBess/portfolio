@@ -4,24 +4,30 @@ import {
   ExtrudeGeometry,
   FogExp2,
   HemisphereLight,
+  MathUtils,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
   Shape,
-  Vector3,
   WebGLRenderer,
 } from 'three'
+import { BURNT_ORANGE, IVORY, makeSculpture, STONE_DEPTH, STONE_HEIGHT, STONE_WIDTH } from './Sculpture'
+import { STAGES, type StageId } from './stages'
+import { TransitionDirector } from './TransitionDirector'
 
-const STONE_WIDTH = 1.46
-const STONE_HEIGHT = 3.5
-const STONE_DEPTH = 1.22
 const BEVEL = 0.045
 const GRAPHITE = '#121210'
-const IVORY = '#f0eee7'
-const BURNT_ORANGE = '#f58a53'
 const SAND = '#211d19'
+const SCAN_DURATION = 3000
+
+interface SceneEvents {
+  status: (status: 'ready' | 'fallback') => void
+  commit: (stage: StageId, domReady: () => void) => void
+  cover: (left: number, right: number, insurance: boolean) => void
+  settled: () => void
+}
 
 function makeStoneGeometry() {
   const halfWidth = STONE_WIDTH / 2 - BEVEL
@@ -67,15 +73,16 @@ function makeMarbleMaterial() {
 export class LabSceneController {
   private readonly scene = new Scene()
   private readonly camera = new PerspectiveCamera(33, 1, 0.1, 160)
-  private readonly target = new Vector3(0, STONE_HEIGHT / 2, 0)
-  private readonly viewDirection = new Vector3(0.55, 0.19, 1).normalize()
-  private readonly stone = new Mesh(makeStoneGeometry(), makeMarbleMaterial())
+  private readonly sculpture = makeSculpture(makeStoneGeometry(), makeMarbleMaterial())
+  private readonly director = new TransitionDirector()
   private readonly ground = new Mesh(new PlaneGeometry(240, 240), new MeshStandardMaterial({
     color: SAND,
     roughness: 1,
   }))
   private readonly key = new DirectionalLight('#fff8ee', 2.2)
+  private readonly rim = new DirectionalLight(BURNT_ORANGE, 2.6)
   private readonly mobile = window.matchMedia('(max-width: 760px), (hover: none) and (pointer: coarse)')
+  private readonly motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   private resizeObserver?: ResizeObserver
   private resolution?: MediaQueryList
   private frameId?: number
@@ -83,8 +90,14 @@ export class LabSceneController {
   private disposed = false
   private contextLost = false
   private restoreAttempted = false
+  private ready = false
+  private idlePaused = false
+  private lastTime?: number
+  private width = 0
+  private height = 0
+  private pixelRatio = 0
 
-  static create(host: HTMLElement, onStatus: (status: 'ready' | 'fallback') => void) {
+  static create(host: HTMLElement, events: SceneEvents) {
     const canvas = document.createElement('canvas')
     const context = canvas.getContext('webgl2', { alpha: false, antialias: true })
     if (!context || context.isContextLost()) throw new Error('WebGL2 unavailable')
@@ -93,7 +106,7 @@ export class LabSceneController {
     let controller: LabSceneController | undefined
     try {
       renderer = new WebGLRenderer({ canvas, context, alpha: false, antialias: true })
-      controller = new LabSceneController(host, renderer, onStatus)
+      controller = new LabSceneController(host, renderer, events)
       controller.initialize()
       return controller
     } catch (error) {
@@ -110,13 +123,12 @@ export class LabSceneController {
   private constructor(
     private readonly host: HTMLElement,
     private readonly renderer: WebGLRenderer,
-    private readonly onStatus: (status: 'ready' | 'fallback') => void,
+    private readonly events: SceneEvents,
   ) {}
 
   private initialize() {
     this.scene.background = new Color(GRAPHITE)
     this.scene.fog = new FogExp2(GRAPHITE, 0.044)
-    this.stone.castShadow = true
     this.ground.rotation.x = -Math.PI / 2
     this.ground.receiveShadow = true
 
@@ -131,13 +143,13 @@ export class LabSceneController {
     shadow.camera.far = 15
     shadow.normalBias = 0.018
 
-    const rim = new DirectionalLight(BURNT_ORANGE, 2.6)
-    rim.position.set(3, 3.8, -3)
+    this.rim.position.set(3, 3.8, -3)
     const fill = new HemisphereLight('#efede6', '#514238', 1.15)
-    this.scene.add(this.stone, this.ground, this.key, rim, fill)
+    this.scene.add(this.sculpture.root, this.director.basalt, this.ground, this.key, this.rim, fill)
+    this.renderer.localClippingEnabled = true
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.autoUpdate = false
-    this.renderer.shadowMap.needsUpdate = true
+    this.applyStage('concept')
 
     const canvas = this.renderer.domElement
     canvas.style.cssText = 'display: block; width: 100%; height: 100%;'
@@ -148,6 +160,7 @@ export class LabSceneController {
     this.resizeObserver = new ResizeObserver(this.requestFrame)
     this.resizeObserver.observe(this.host)
     this.mobile.addEventListener('change', this.requestFrame)
+    this.motion.addEventListener('change', this.requestFrame)
     this.watchResolution()
   }
 
@@ -155,6 +168,14 @@ export class LabSceneController {
     this.active = active
     if (active) this.requestFrame()
     else this.cancelFrame()
+  }
+
+  requestStage(stage: StageId) {
+    if (!this.ready || this.disposed || this.contextLost ||
+        !this.director.request(stage, this.motion.matches, this.camera.aspect)) return false
+    this.idlePaused = false
+    this.requestFrame()
+    return true
   }
 
   private watchResolution = () => {
@@ -165,68 +186,102 @@ export class LabSceneController {
   }
 
   private requestFrame = () => {
-    // The scene is static under either motion preference. Draw only when invalidated.
     if (this.active && !document.hidden && !this.disposed && !this.contextLost && this.frameId === undefined) {
       this.frameId = requestAnimationFrame(this.render)
     }
   }
 
   private cancelFrame() {
+    this.lastTime = undefined
     if (this.frameId === undefined) return
     cancelAnimationFrame(this.frameId)
     this.frameId = undefined
   }
 
-  private render = () => {
+  private render = (time: number) => {
     this.frameId = undefined
     if (!this.active || document.hidden || this.disposed || this.contextLost) return
 
     const width = this.host.clientWidth
     const height = this.host.clientHeight
-    if (!width || !height) return
+    if (!width || !height) {
+      this.lastTime = undefined
+      return
+    }
 
     try {
       const pixelRatio = Math.min(window.devicePixelRatio || 1, this.mobile.matches ? 1 : 1.5)
-      this.renderer.setDrawingBufferSize(width, height, pixelRatio)
-      this.frameStone(width / height)
+      if (width !== this.width || height !== this.height || pixelRatio !== this.pixelRatio) {
+        this.width = width
+        this.height = height
+        this.pixelRatio = pixelRatio
+        this.renderer.setDrawingBufferSize(width, height, pixelRatio)
+        this.camera.aspect = width / height
+        this.camera.updateProjectionMatrix()
+      }
+
+      const reduced = this.motion.matches
+      const delta = this.lastTime === undefined || this.idlePaused ? 0 : Math.min(time - this.lastTime, 50)
+      this.lastTime = time
+      this.director.advance(delta, reduced)
+      const cover = this.director.positionCamera(this.camera)
+      this.events.cover(cover.left, cover.right, cover.insurance)
+      if (this.director.shouldCommit()) {
+        const domReady = this.director.commit()
+        this.applyStage(this.director.currentStage)
+        this.events.commit(this.director.currentStage, domReady)
+      }
+
+      if (this.director.currentStage === 'architecture') {
+        if (reduced) this.director.stageElapsed = Math.max(this.director.stageElapsed, SCAN_DURATION)
+        const progress = MathUtils.clamp(this.director.stageElapsed / SCAN_DURATION, 0, 1)
+        this.sculpture.setScanHeight(STONE_HEIGHT * progress)
+      }
       this.renderer.render(this.scene, this.camera)
-      if (!this.renderer.getContext().isContextLost()) this.onStatus('ready')
+      if (this.renderer.getContext().isContextLost()) return
+      if (!this.ready) {
+        this.ready = true
+        this.events.status('ready')
+      }
+      if (this.director.didRender()) this.events.settled()
+      if ((!reduced && !this.idlePaused && this.director.hasIdleOrbit) || this.director.targetStage) this.requestFrame()
+      else this.lastTime = undefined
     } catch {
-      this.onStatus('fallback')
+      this.showFallback()
       this.dispose()
     }
   }
 
-  private frameStone(aspect: number) {
-    this.camera.aspect = aspect
-    this.camera.position.copy(this.target).add(this.viewDirection)
-    this.camera.lookAt(this.target)
-    const inverseView = this.camera.quaternion.clone().invert()
-    const corner = new Vector3()
-    const halfFov = Math.tan(this.camera.fov * Math.PI / 360)
-    let distance = 0
+  private applyStage(stage: StageId) {
+    const preset = STAGES[stage]
+    const { block, scan, bust, shell, remnants, debris, marble } = this.sculpture
+    block.visible = preset.form === 'block'
+    scan.visible = preset.form === 'scan'
+    bust.visible = preset.form === 'bust'
+    shell.visible = preset.shell
+    remnants.visible = preset.remnants
+    debris.count = preset.debris
+    debris.visible = preset.debris > 0
+    marble.roughness = preset.roughness
+    this.key.intensity = preset.key
+    this.rim.intensity = preset.rim
+    this.renderer.shadowMap.needsUpdate = true
+  }
 
-    // Fit every corner against both frustum axes, including perspective foreshortening.
-    for (const x of [-STONE_WIDTH / 2, STONE_WIDTH / 2]) {
-      for (const y of [-STONE_HEIGHT / 2, STONE_HEIGHT / 2]) {
-        for (const z of [-STONE_DEPTH / 2, STONE_DEPTH / 2]) {
-          corner.set(x, y, z).applyQuaternion(inverseView)
-          const fitWidth = Math.abs(corner.x) / (halfFov * aspect * 0.86)
-          const fitHeight = Math.abs(corner.y) / (halfFov * 0.88)
-          distance = Math.max(distance, corner.z + Math.max(fitWidth, fitHeight))
-        }
-      }
-    }
-
-    this.camera.position.copy(this.target).addScaledVector(this.viewDirection, distance)
-    this.camera.updateProjectionMatrix()
+  private showFallback() {
+    this.ready = false
+    this.idlePaused = true
+    this.director.abort()
+    this.events.cover(1, 1, false)
+    this.events.settled()
+    this.events.status('fallback')
   }
 
   private handleContextLost = (event: Event) => {
     event.preventDefault()
     this.contextLost = true
     this.cancelFrame()
-    this.onStatus('fallback')
+    this.showFallback()
     if (this.restoreAttempted) this.dispose()
   }
 
@@ -247,13 +302,14 @@ export class LabSceneController {
     this.cancelFrame()
     this.resizeObserver?.disconnect()
     this.mobile.removeEventListener('change', this.requestFrame)
+    this.motion.removeEventListener('change', this.requestFrame)
     this.resolution?.removeEventListener('change', this.watchResolution)
 
     const canvas = this.renderer.domElement
     canvas.removeEventListener('webglcontextlost', this.handleContextLost)
     canvas.removeEventListener('webglcontextrestored', this.handleContextRestored)
-    this.stone.geometry.dispose()
-    this.stone.material.dispose()
+    this.sculpture.dispose()
+    this.director.dispose()
     this.ground.geometry.dispose()
     this.ground.material.dispose()
     this.key.shadow.dispose()
