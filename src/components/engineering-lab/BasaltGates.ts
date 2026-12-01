@@ -1,18 +1,5 @@
-import {
-  BufferGeometry,
-  DataTexture,
-  Float32BufferAttribute,
-  Group,
-  LinearFilter,
-  MathUtils,
-  Mesh,
-  MeshBasicMaterial,
-  PerspectiveCamera,
-  RepeatWrapping,
-  SRGBColorSpace,
-  Vector3,
-} from 'three'
-import { seededRandom, STONE_DEPTH, STONE_HEIGHT, STONE_WIDTH } from './Sculpture'
+import { Group, MathUtils, Matrix4, PerspectiveCamera, Vector3 } from 'three'
+import { STONE_DEPTH, STONE_HEIGHT, STONE_WIDTH } from './Sculpture'
 import { angleOffset, GATES, type GateAnchor } from './spatialRoute'
 import type { CameraPreset } from './stages'
 
@@ -23,71 +10,14 @@ const STONE_RADIUS = Math.hypot(STONE_WIDTH, STONE_DEPTH) / 2
 const TARGET = new Vector3(0, STONE_HALF_HEIGHT, 0)
 const UP = new Vector3(0, 1, 0)
 
-function makeBasaltTexture() {
-  const size = 256
-  const random = seededRandom(181)
-  const pixels = new Uint8Array(size * size * 4)
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4
-      const strata = Math.abs(Math.sin(.10 * x + .28 * y + Math.sin(.11 * y))) < .09 ? -6 : 0
-      const tone = 32 + strata + 5 * Math.sin(x * .048 - y * .02) + 7 * random()
-      pixels.set([tone + 4, tone + 2, tone, 255], i)
-    }
-  }
-  const texture = new DataTexture(pixels, size, size)
-  texture.minFilter = LinearFilter
-  texture.magFilter = LinearFilter
-  texture.wrapS = RepeatWrapping
-  texture.colorSpace = SRGBColorSpace
-  texture.needsUpdate = true
-  return texture
-}
-
 function footprint({ halfWidth: w, depth: d }: GateAnchor) {
   // The bevels keep the rear silhouette clear of the canonical exit on wide viewports.
   return [[-w, 0], [w, 0], [w * .68, -d * .17], [w * .18, -d],
     [-w * .20, -d * .91], [-w * .70, -d * .21]]
 }
 
-function makeGateGeometry(gate: GateAnchor) {
-  const outline = footprint(gate)
-  const tops = [0, 0, -.12, -.36, -.19, -.31].map(offset => gate.height + offset)
-  const positions: number[] = []
-  const uvs: number[] = []
-  const indices: number[] = []
-  function vertex(i: number, height: number, u: number, v: number) {
-    const [x, z] = outline[i]
-    positions.push(x, height, z)
-    uvs.push(u, v)
-  }
-  for (let i = 0; i < outline.length; i++) {
-    const j = (i + 1) % outline.length
-    const first = positions.length / 3
-    // All front faces share world-scaled UVs about their center for covered alignment.
-    const u = (k: number) => .5 + outline[k][0] / 2.5 - outline[k][1] / 2.5
-    vertex(i, BOTTOM, u(i), 0)
-    vertex(j, BOTTOM, u(j), 0)
-    vertex(j, tops[j], u(j), (tops[j] - BOTTOM) / 5)
-    vertex(i, tops[i], u(i), (tops[i] - BOTTOM) / 5)
-    indices.push(first, first + 1, first + 2, first, first + 2, first + 3)
-  }
-  for (const top of [true, false]) {
-    const first = positions.length / 3
-    outline.forEach(([x, z], i) => vertex(i, top ? tops[i] : BOTTOM, .5 + x / 2.5, -z / 5))
-    for (let i = 1; i < outline.length - 1; i++) {
-      indices.push(first, first + i + (top ? 0 : 1), first + i + (top ? 1 : 0))
-    }
-  }
-  return new BufferGeometry()
-    .setAttribute('position', new Float32BufferAttribute(positions, 3))
-    .setAttribute('uv', new Float32BufferAttribute(uvs, 2))
-    .setIndex(indices)
-}
-
 interface Gate {
   anchor: GateAnchor
-  mesh: Mesh<BufferGeometry, MeshBasicMaterial>
   outline: Vector3[]
   sin: number
   cos: number
@@ -101,20 +31,14 @@ export interface Cover {
 
 export class BasaltGates {
   readonly root = new Group()
-  private readonly material = new MeshBasicMaterial({ map: makeBasaltTexture(), fog: false })
   private readonly gates: Gate[] = GATES.map(anchor => {
     const angle = MathUtils.degToRad(anchor.angle)
     const sin = Math.sin(angle)
     const cos = Math.cos(angle)
-    const mesh = new Mesh(makeGateGeometry(anchor), this.material)
-    mesh.name = anchor.id
-    mesh.rotation.y = angle
-    mesh.position.set(sin * GATE_RADIUS, 0, cos * GATE_RADIUS)
-    mesh.updateMatrix()
-    mesh.matrixAutoUpdate = false
-    this.root.add(mesh)
-    const outline = footprint(anchor).map(([x, z]) => new Vector3(x, 0, z).applyMatrix4(mesh.matrix))
-    return { anchor, mesh, outline, sin, cos }
+    // The approved GLB retains the same opaque face and footprint as the route.
+    const pose = new Matrix4().makeRotationY(angle).setPosition(sin * GATE_RADIUS, 0, cos * GATE_RADIUS)
+    const outline = footprint(anchor).map(([x, z]) => new Vector3(x, 0, z).applyMatrix4(pose))
+    return { anchor, outline, sin, cos }
   })
   private readonly vector = new Vector3()
   private readonly ray = new Vector3()
@@ -193,11 +117,5 @@ export class BasaltGates {
       }
     }
     return { left, right, insurance: false }
-  }
-
-  dispose() {
-    this.gates.forEach(({ mesh }) => mesh.geometry.dispose())
-    this.material.map?.dispose()
-    this.material.dispose()
   }
 }

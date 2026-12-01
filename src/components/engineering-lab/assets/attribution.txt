@@ -1,0 +1,17 @@
+David (Michelangelo), 3D scan by Scan the World @ Myminifactory.com.
+Adapted for Between Dimensions / Engineering Lab. Implementation, Refinement and
+Delivery, including Delivery geometry displayed in the Architecture scan, are
+distributed under Creative Commons Attribution-ShareAlike 4.0 International.
+
+Original STL, attribution and source notices:
+https://commons.wikimedia.org/wiki/File:David_%28Michelangelo%29.stl
+Creator listing:
+https://www.myminifactory.com/object/3d-print-michelangelo-s-david-in-florence-italy-2052
+License:
+https://creativecommons.org/licenses/by-sa/4.0/
+
+The adaptations crop and register the scan, fuse and blend the Primordial Base,
+prepare nested carving stages and mark surface regions. LAB-02.5 simplified
+export copies and packaged them with neutral PBR materials. LAB-03 uses the
+exported GLBs byte-for-byte and displays Delivery geometry with an animated
+clipping plane and tinted Concept block in Architecture.

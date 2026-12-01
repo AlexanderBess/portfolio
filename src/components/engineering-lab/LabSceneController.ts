@@ -1,7 +1,6 @@
 import {
   Color,
   DirectionalLight,
-  ExtrudeGeometry,
   FogExp2,
   HemisphereLight,
   MathUtils,
@@ -10,16 +9,15 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
-  Shape,
   WebGLRenderer,
 } from 'three'
-import { BURNT_ORANGE, IVORY, makeSculpture, STONE_DEPTH, STONE_HEIGHT, STONE_WIDTH } from './Sculpture'
+import { BURNT_ORANGE, makeSculpture, STONE_HEIGHT } from './Sculpture'
+import { disposeModels, loadLabModels } from './labModels'
 import { STAGES, type StageId } from './stages'
 import { TransitionDirector } from './TransitionDirector'
 import { adjacentStage, ExhibitionPlayer, type PlaybackIntent } from './ExhibitionPlayer'
 import { BasaltGates } from './BasaltGates'
 
-const BEVEL = 0.045
 const GRAPHITE = '#121210'
 const SAND = '#211d19'
 const SCAN_DURATION = 3000
@@ -32,51 +30,12 @@ interface SceneEvents {
   settled: () => void
 }
 
-function makeStoneGeometry() {
-  const halfWidth = STONE_WIDTH / 2 - BEVEL
-  const halfHeight = STONE_HEIGHT / 2 - BEVEL
-  const profile = new Shape()
-  profile.moveTo(-halfWidth, -halfHeight)
-  profile.lineTo(halfWidth, -halfHeight)
-  profile.lineTo(halfWidth, halfHeight)
-  profile.lineTo(-halfWidth, halfHeight)
-  profile.closePath()
-
-  const depth = STONE_DEPTH - 2 * BEVEL
-  const geometry = new ExtrudeGeometry(profile, {
-    depth,
-    bevelSize: BEVEL,
-    bevelThickness: BEVEL,
-    bevelSegments: 3,
-  })
-  geometry.translate(0, STONE_HEIGHT / 2, -depth / 2)
-  return geometry
-}
-
-function makeMarbleMaterial() {
-  const material = new MeshStandardMaterial({ color: IVORY, roughness: 0.8 })
-  // Use local position so the same veins continue across the faces and bevels.
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = `varying vec3 labStonePosition;\n${shader.vertexShader}`
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nlabStonePosition = position;')
-    shader.fragmentShader = `varying vec3 labStonePosition;\n${shader.fragmentShader}`
-      .replace('#include <color_fragment>', `
-        #include <color_fragment>
-        vec3 p = labStonePosition;
-        float warp = 0.56 * sin(2.8 * p.y + 2.0 * p.z)
-                   + 0.22 * sin(8.0 * p.y - 7.0 * p.x + 5.0 * p.z);
-        float band = sin(9.0 * (p.x + 0.43 * p.y + 0.64 * p.z) + warp);
-        float vein = smoothstep(0.91, 1.0, band);
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.83, 0.79, 0.74), vein * 0.48);
-      `)
-  }
-  return material
-}
-
 export class LabSceneController {
   private readonly scene = new Scene()
   private readonly camera = new PerspectiveCamera(33, 1, 0.1, 160)
-  private readonly sculpture = makeSculpture(makeStoneGeometry(), makeMarbleMaterial())
+  private readonly assetRequest = new AbortController()
+  private models?: Awaited<ReturnType<typeof loadLabModels>>
+  private sculpture?: ReturnType<typeof makeSculpture>
   private readonly basalt = new BasaltGates()
   private readonly director = new TransitionDirector(this.basalt)
   private readonly player = new ExhibitionPlayer()
@@ -113,6 +72,7 @@ export class LabSceneController {
       renderer = new WebGLRenderer({ canvas, context, alpha: false, antialias: true })
       controller = new LabSceneController(host, renderer, events)
       controller.initialize()
+      void controller.loadAssets()
       return controller
     } catch (error) {
       if (controller) {
@@ -150,11 +110,10 @@ export class LabSceneController {
 
     this.rim.position.set(3, 3.8, -3)
     const fill = new HemisphereLight('#efede6', '#514238', 1.15)
-    this.scene.add(this.sculpture.root, this.basalt.root, this.ground, this.key, this.rim, fill)
+    this.scene.add(this.basalt.root, this.ground, this.key, this.rim, fill)
     this.renderer.localClippingEnabled = true
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.autoUpdate = false
-    this.applyStage('concept')
     if (this.motion.matches) this.director.freezeForStatic(this.camera, true)
 
     const canvas = this.renderer.domElement
@@ -169,6 +128,26 @@ export class LabSceneController {
     this.motion.addEventListener('change', this.handleMotionChange)
     this.notifyPlayback()
     this.watchResolution()
+  }
+
+  private async loadAssets() {
+    try {
+      const models = await loadLabModels(this.assetRequest.signal)
+      if (this.disposed) {
+        disposeModels(models.roots)
+        return
+      }
+      this.models = models
+      this.sculpture = makeSculpture(models)
+      this.scene.add(this.sculpture.root)
+      this.basalt.root.add(models.basaltModel)
+      this.applyStage(this.director.currentStage)
+      this.requestFrame()
+    } catch {
+      if (this.disposed) return
+      this.showFallback()
+      this.dispose()
+    }
   }
 
   setActive(active: boolean) {
@@ -233,7 +212,7 @@ export class LabSceneController {
   }
 
   private requestFrame = () => {
-    if (this.active && !document.hidden && !this.disposed && !this.contextLost && this.frameId === undefined) {
+    if (this.sculpture && this.active && !document.hidden && !this.disposed && !this.contextLost && this.frameId === undefined) {
       this.frameId = requestAnimationFrame(this.render)
     }
   }
@@ -247,7 +226,7 @@ export class LabSceneController {
 
   private render = (time: number) => {
     this.frameId = undefined
-    if (!this.active || document.hidden || this.disposed || this.contextLost) return
+    if (!this.sculpture || !this.active || document.hidden || this.disposed || this.contextLost) return
 
     const width = this.host.clientWidth
     const height = this.host.clientHeight
@@ -304,15 +283,7 @@ export class LabSceneController {
 
   private applyStage(stage: StageId) {
     const preset = STAGES[stage]
-    const { block, scan, bust, shell, remnants, debris, marble } = this.sculpture
-    block.visible = preset.form === 'block'
-    scan.visible = preset.form === 'scan'
-    bust.visible = preset.form === 'bust'
-    shell.visible = preset.shell
-    remnants.visible = preset.remnants
-    debris.count = preset.debris
-    debris.visible = preset.debris > 0
-    marble.roughness = preset.roughness
+    this.sculpture?.setStage(stage)
     this.key.intensity = preset.key
     this.rim.intensity = preset.rim
     this.renderer.shadowMap.needsUpdate = true
@@ -361,8 +332,9 @@ export class LabSceneController {
     const canvas = this.renderer.domElement
     canvas.removeEventListener('webglcontextlost', this.handleContextLost)
     canvas.removeEventListener('webglcontextrestored', this.handleContextRestored)
-    this.sculpture.dispose()
-    this.basalt.dispose()
+    this.assetRequest.abort()
+    this.sculpture?.dispose()
+    if (this.models) disposeModels(this.models.roots)
     this.ground.geometry.dispose()
     this.ground.material.dispose()
     this.key.shadow.dispose()

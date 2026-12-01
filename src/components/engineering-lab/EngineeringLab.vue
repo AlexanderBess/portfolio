@@ -2,7 +2,10 @@
   <section id="engineering-lab" ref="lab" class="lab bd-surface" aria-labelledby="engineering-lab-heading">
     <header class="lab-header">
       <h2 id="engineering-lab-heading" class="bd-mono"><span aria-hidden="true">04 / </span>{{ t('title') }}</h2>
-      <p class="bd-mono">{{ t('label') }}</p>
+      <div class="lab-label bd-mono">
+        <p>{{ t('label') }}</p>
+        <a :href="attribution" target="_blank" rel="noopener">{{ t('attribution') }}</a>
+      </div>
     </header>
     <div class="lab-viewport" :class="{ 'is-ready': status === 'ready' }" aria-hidden="true">
       <div v-if="status !== 'ready'" class="lab-poster" :data-preview-stage="currentStage" aria-hidden="true">
@@ -56,6 +59,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import attribution from './assets/attribution.txt?url'
 import type { LabSceneController } from './LabSceneController'
 import { STAGE_IDS, type StageId } from './stages'
 import { adjacentStage, type PlaybackIntent } from './ExhibitionPlayer'
@@ -66,6 +70,7 @@ const { t } = useI18n({
     en: {
       title: 'The Art of Building',
       label: 'Form from Chaos',
+      attribution: 'Scan credits and license',
       begin: 'Begin the experience',
       pause: 'Pause',
       resume: 'Resume',
@@ -83,6 +88,7 @@ const { t } = useI18n({
     ru: {
       title: 'Искусство созидания',
       label: 'Форма из хаоса',
+      attribution: 'Авторы скана и лицензия',
       begin: 'Начать',
       pause: 'Пауза',
       resume: 'Продолжить',
@@ -239,7 +245,13 @@ onBeforeUnmount(() => {
 
   .bd-mono { font-size: .75rem; }
   h2 span { color: var(--lab-accent); }
-  p { color: var(--lab-accent); text-align: end; }
+  p { color: var(--lab-accent); }
+}
+
+.lab-label {
+  text-align: end;
+
+  a { font-size: .6875rem; text-decoration: underline; }
 }
 
 .lab-viewport {

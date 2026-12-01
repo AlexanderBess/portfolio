@@ -12,11 +12,7 @@ export interface CameraPreset {
 const ORBIT_CAMERA: CameraPreset = { azimuth: 28, elevation: 9.5, fov: 33, framing: .88 }
 
 interface StagePreset {
-  form: 'block' | 'scan' | 'bust'
-  shell: boolean
-  remnants: boolean
   debris: number
-  roughness: number
   key: number
   rim: number
   camera: CameraPreset
@@ -24,23 +20,23 @@ interface StagePreset {
 
 export const STAGES = {
   concept: {
-    form: 'block', shell: false, remnants: false, debris: 0, roughness: .8, key: 2.2, rim: 2.6,
+    debris: 0, key: 2.2, rim: 2.6,
     camera: ORBIT_CAMERA,
   },
   architecture: {
-    form: 'scan', shell: false, remnants: false, debris: 0, roughness: .8, key: 2.2, rim: 2.6,
+    debris: 0, key: 2.2, rim: 2.6,
     camera: ORBIT_CAMERA,
   },
   implementation: {
-    form: 'bust', shell: true, remnants: true, debris: 16, roughness: .84, key: 2.3, rim: 2.7,
+    debris: 16, key: 2.3, rim: 2.7,
     camera: ORBIT_CAMERA,
   },
   refinement: {
-    form: 'bust', shell: false, remnants: true, debris: 50, roughness: .68, key: 2.5, rim: 2.5,
+    debris: 50, key: 2.5, rim: 2.5,
     camera: ORBIT_CAMERA,
   },
   delivery: {
-    form: 'bust', shell: false, remnants: false, debris: 0, roughness: .48, key: 2.6, rim: 2.3,
+    debris: 0, key: 2.6, rim: 2.3,
     camera: { azimuth: 30, elevation: 4.5, fov: 37, framing: .91 },
   },
 } as const satisfies Record<StageId, StagePreset>
