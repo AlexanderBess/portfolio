@@ -1,45 +1,54 @@
 <template>
   <section id="engineering-lab" ref="lab" class="lab bd-surface" aria-labelledby="engineering-lab-heading">
-    <div ref="viewport" class="lab-viewport" :class="{ 'is-ready': status === 'ready' }">
+    <header class="lab-header">
+      <h2 id="engineering-lab-heading" class="bd-mono"><span aria-hidden="true">04 / </span>{{ t('title') }}</h2>
+      <p class="bd-mono">{{ t('label') }}</p>
+    </header>
+    <div class="lab-viewport" :class="{ 'is-ready': status === 'ready' }" aria-hidden="true">
       <div v-if="status !== 'ready'" class="lab-poster" :data-preview-stage="currentStage" aria-hidden="true">
         <div class="lab-stone"></div>
       </div>
-      <div ref="canvasHost" class="lab-canvas" aria-hidden="true"></div>
-      <div class="lab-insurance" aria-hidden="true"></div>
+      <div ref="canvasHost" class="lab-canvas"></div>
+      <div class="lab-insurance"></div>
     </div>
-    <div class="lab-caption bd-wrap">
-      <header>
-        <p class="bd-mono">{{ t('label') }}</p>
-        <h2 id="engineering-lab-heading">{{ t('title') }}</h2>
-      </header>
-      <div class="lab-narrative">
-        <p :data-stage="currentStage" aria-live="polite" aria-atomic="true">
-          <span>{{ t(`stage.${currentStage}.first`) }}</span>
-          <em>{{ t(`stage.${currentStage}.second`) }}</em>
-        </p>
-        <div class="lab-narrative-cover" aria-hidden="true"></div>
-      </div>
-      <p role="status">{{ status === 'fallback' ? t('fallback') : '' }}</p>
-      <div ref="controls" class="lab-controls">
-        <template v-if="staticNavigation">
-          <button type="button" :disabled="status === 'pending'" :aria-disabled="busy" @click="stepStage(-1)">
-            {{ t('previous') }}
-          </button>
-          <button type="button" :disabled="status === 'pending'" :aria-disabled="busy" @click="stepStage(1)">
-            {{ t('next') }}
-          </button>
-        </template>
-        <button
-          v-else
-          type="button"
-          :class="{ 'lab-begin': intent === 'awaiting-start' }"
-          :data-action="intent === 'playing' ? 'pause' : 'play'"
-          :disabled="status !== 'ready'"
-          @click="setPlaying"
+    <div class="lab-narrative">
+      <div class="lab-copy">
+        <!-- All localized stages share one grid cell so its size does not change at a commit. -->
+        <div
+          v-for="(stage, index) in STAGE_IDS"
+          :key="stage"
+          :class="{ 'is-current': stage === currentStage }"
+          :aria-hidden="stage !== currentStage"
         >
-          {{ t(intent === 'awaiting-start' ? 'begin' : intent === 'playing' ? 'pause' : 'resume') }}
-        </button>
+          <h3 class="bd-mono"><span aria-hidden="true">0{{ index + 1 }} / </span>{{ t(`stage.${stage}.name`) }}</h3>
+          <p :data-stage="stage === currentStage ? stage : undefined">
+            <span>{{ t(`stage.${stage}.first`) }}</span>
+            <em>{{ t(`stage.${stage}.second`) }}</em>
+          </p>
+        </div>
       </div>
+    </div>
+    <p class="sr-only" role="status" aria-atomic="true">{{ t(`stage.${currentStage}.name`) }}</p>
+    <p class="sr-only" role="status">{{ status === 'fallback' ? t('fallback') : '' }}</p>
+    <div ref="controls" class="lab-controls" :class="{ 'is-playback': !staticNavigation && intent !== 'awaiting-start' }">
+      <template v-if="staticNavigation">
+        <button type="button" :disabled="status === 'pending'" :aria-disabled="busy" @click="stepStage(-1)">
+          {{ t('previous') }}
+        </button>
+        <button type="button" :disabled="status === 'pending'" :aria-disabled="busy" @click="stepStage(1)">
+          {{ t('next') }}
+        </button>
+      </template>
+      <button
+        v-else
+        type="button"
+        :class="{ 'lab-begin': intent === 'awaiting-start' }"
+        :data-action="intent === 'playing' ? 'pause' : 'play'"
+        :disabled="status !== 'ready'"
+        @click="setPlaying"
+      >
+        {{ t(intent === 'awaiting-start' ? 'begin' : intent === 'playing' ? 'pause' : 'resume') }}
+      </button>
     </div>
   </section>
 </template>
@@ -48,7 +57,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LabSceneController } from './LabSceneController'
-import type { StageId } from './stages'
+import { STAGE_IDS, type StageId } from './stages'
 import { adjacentStage, type PlaybackIntent } from './ExhibitionPlayer'
 
 const { t } = useI18n({
@@ -93,7 +102,6 @@ const { t } = useI18n({
 
 const lab = ref<HTMLElement | null>(null)
 const controls = ref<HTMLDivElement | null>(null)
-const viewport = ref<HTMLDivElement | null>(null)
 const canvasHost = ref<HTMLDivElement | null>(null)
 const status = ref<'pending' | 'ready' | 'fallback'>('pending')
 const currentStage = ref<StageId>('concept')
@@ -133,9 +141,12 @@ watch(staticNavigation, async () => {
 function setCover(left: number, right: number, insurance: boolean) {
   const element = lab.value
   if (!element) return
-  const clip = left === 0 && right === 1 ? 'inset(0)' : `inset(0 ${(1 - right) * 100}% 0 ${left * 100}%)`
-  if (element.style.getPropertyValue('--lab-cover') !== clip) {
-    element.style.setProperty('--lab-cover', clip)
+  // The narrative mask and canvas span the same columns, even when the copy is below the scene.
+  const mask = left < right
+    ? `linear-gradient(to right, #000 ${left * 100}%, transparent ${left * 100}% ${right * 100}%, #000 ${right * 100}%)`
+    : ''
+  if (element.style.getPropertyValue('--lab-cover') !== mask) {
+    element.style.setProperty('--lab-cover', mask)
   }
   element.classList.toggle('has-insurance', insurance)
 }
@@ -178,7 +189,7 @@ async function updateVisibility() {
 }
 
 onMounted(() => {
-  if (!viewport.value || !('IntersectionObserver' in window)) {
+  if (!lab.value || !('IntersectionObserver' in window)) {
     status.value = 'fallback'
     return
   }
@@ -188,7 +199,7 @@ onMounted(() => {
     inViewport = entry.isIntersecting
     void updateVisibility()
   })
-  observer.observe(viewport.value)
+  observer.observe(lab.value)
   document.addEventListener('visibilitychange', updateVisibility)
 })
 
@@ -205,20 +216,51 @@ onBeforeUnmount(() => {
   --lab-graphite: #121210;
   --lab-ivory: #f0eee7;
   --lab-sand: #211d19;
-  --lab-cover: inset(0 0 0 100%);
+  --lab-accent: #f58a53;
   --lab-basalt: #25231f;
+  --lab-inset: max(var(--bd-gutter), (100% - var(--bd-width)) / 2);
+  display: grid;
+  grid-template: auto 1fr auto auto / minmax(0, 1fr);
+  min-block-size: max(90svh, 25vw, 31rem);
+  background: var(--lab-graphite);
+  color: var(--lab-ivory);
+  isolation: isolate;
+  scroll-margin-block-start: 84px;
+}
+
+.lab-header {
+  grid-area: 1 / 1;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: clamp(1.25rem, 3.5svh, 2.75rem) var(--lab-inset) 0;
+
+  .bd-mono { font-size: .75rem; }
+  h2 span { color: var(--lab-accent); }
+  p { color: var(--lab-accent); text-align: end; }
 }
 
 .lab-viewport {
+  grid-area: 1 / 1 / -1 / -1;
   position: relative;
-  height: clamp(360px, 73svh, 920px);
-  /* Keep very wide windows within the gates' full-frustum coverage. */
-  min-height: 25vw;
+  min-inline-size: 0;
   overflow: hidden;
   isolation: isolate;
   background: var(--lab-graphite);
-  mask-image: linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 3%, #000 94%, transparent);
 }
+
+.lab-viewport::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background: linear-gradient(90deg, #121210b8, transparent 42%);
+}
+
+.has-insurance .lab-viewport::after { display: none; }
 
 .lab-canvas,
 .lab-poster,
@@ -256,7 +298,9 @@ onBeforeUnmount(() => {
 }
 
 .lab-poster[data-preview-stage='architecture'] .lab-stone {
-  box-shadow: inset 0 2px var(--bd-accent), 16px 17px 24px #0008;
+  background:
+    linear-gradient(to top, #80756b40 59%, var(--lab-accent) 60% 60.5%, transparent 61%),
+    linear-gradient(104deg, #afa092, var(--lab-ivory) 28%, #dbd3c8 68%, #8e7767 69%);
 }
 
 .lab-poster:is([data-preview-stage='implementation'], [data-preview-stage='refinement'], [data-preview-stage='delivery']) .lab-stone {
@@ -275,59 +319,90 @@ onBeforeUnmount(() => {
   background: linear-gradient(68deg, #a79585, var(--lab-ivory) 68%, #c3b3a3 92%);
 }
 
-.lab-caption {
-  padding-block: .75rem 2rem;
-
-  header p { color: var(--bd-accent); }
-  h2 { margin-top: .25rem; font-size: clamp(1.1rem, 2vw, 1.6rem); }
-  [role='status'] { color: var(--bd-muted); font-size: .85rem; }
-}
-
 .lab-narrative {
-  position: relative;
-  min-block-size: 2.8lh;
-  padding-block: .35em;
-  font-size: clamp(1.25rem, 2.7vw, 2.1rem);
-  line-height: 1.16;
-
-  span, em { display: block; }
-  em { font-family: Georgia, serif; }
+  grid-area: 3 / 1;
+  z-index: 1;
+  padding: 0 var(--lab-inset);
+  mask-image: var(--lab-cover, none);
 }
 
-.lab-narrative-cover {
-  position: absolute;
-  inset: 0;
-  background: var(--lab-basalt);
-  clip-path: var(--lab-cover);
-  pointer-events: none;
+.lab-copy {
+  display: grid;
+  align-items: start;
+  inline-size: min(100%, 34vw, 31rem);
+
+  > div { grid-area: 1 / 1; visibility: hidden; }
+  > .is-current { visibility: visible; }
+  h3 { margin-block-end: .65rem; color: var(--lab-accent); font-size: .75rem; }
+  p {
+    font-size: clamp(1.65rem, 2.65vw, 3rem);
+    font-weight: 550;
+    letter-spacing: -.035em;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+  span, em { display: block; }
+  h3 span { display: inline; }
+  em { font-family: Georgia, serif; font-weight: 400; letter-spacing: -.025em; }
 }
 
 .lab-controls {
+  grid-area: 4 / 1;
+  z-index: 1;
+  justify-self: start;
   display: flex;
   flex-wrap: wrap;
   gap: .4rem;
-  margin: .65rem 0 0;
+  margin: 1.1rem var(--lab-inset) clamp(1.25rem, 4svh, 3rem);
+
+  &.is-playback { justify-self: end; }
 
   button {
     min-block-size: 44px;
-    min-inline-size: 7rem;
-    padding: .3rem .65rem;
-    border: 1px solid var(--bd-line);
-    background: var(--bd-panel);
-    color: var(--bd-text);
-    font: inherit;
-    font-size: .8rem;
+    min-inline-size: 44px;
+    padding: .45rem .85rem;
+    border: 1px solid #f0eee76b;
+    background: #121210e8;
+    color: var(--lab-ivory);
+    font: .8125rem/1.3 var(--bd-mono);
+    cursor: pointer;
 
-    &:disabled { color: var(--bd-muted); }
+    &:enabled:hover { border-color: var(--lab-accent); color: var(--lab-accent); }
+    &:focus-visible { outline-color: var(--lab-accent); }
+    &:disabled { color: #a8a59d; cursor: default; }
   }
 
-  .lab-begin {
-    background: transparent;
-    border-color: var(--bd-accent);
-  }
+  .lab-begin { border-color: var(--lab-accent); }
+  &.is-playback button { min-inline-size: 8.5rem; }
 }
 
-@media (max-width: 760px) {
-  .lab-viewport { height: clamp(280px, 65svh, 600px); }
+@media (max-width: 959px) {
+  .lab {
+    grid-template-rows: repeat(4, auto);
+    min-block-size: 0;
+  }
+
+  .lab-header { padding-block-start: 1.25rem; }
+
+  .lab-viewport {
+    grid-area: 2 / 1;
+    block-size: clamp(20rem, 112vw, 37rem);
+    min-block-size: 25vw;
+    mask-image: linear-gradient(to bottom, transparent, #000 5%, #000 92%, transparent);
+
+    &::after { display: none; }
+  }
+
+  .lab-copy {
+    inline-size: min(100%, 37rem);
+
+    p { font-size: clamp(1.55rem, 7.2vw, 2.65rem); }
+  }
+
+  .lab-controls { margin-block-end: 1.75rem; }
+}
+
+@media (max-width: 959px) and (orientation: landscape) and (max-height: 540px) {
+  .lab-viewport { block-size: clamp(18rem, 75svh, 28rem); }
 }
 </style>

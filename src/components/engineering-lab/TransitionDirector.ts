@@ -248,11 +248,14 @@ export class TransitionDirector {
   }
 
   freezeForStatic(camera: PerspectiveCamera, reduced: boolean) {
-    const cover = this.basalt.projectCover(camera, this.angle)
-    if ((reduced && this.currentStage === 'delivery') ||
-        this.wiping || cover.left < cover.right || (this.staticSwap && !this.staticSwap.committed)) {
-      if (this.index === undefined && !this.entrance) this.angle = BASE_CAMERA.azimuth
-      else this.placeStaticStage(this.currentStage)
+    const { left, right } = this.basalt.projectCover(camera, this.angle)
+    if (reduced || this.wiping || left < right || (this.staticSwap && !this.staticSwap.committed)) {
+      if (this.index === undefined && !this.entrance) {
+        // Preserve Adaptive Entrance eligibility before the visitor has started.
+        this.angle = reduced ? samplePath(ROUTE[0], ROUTE[0].duration / 2).angle : BASE_CAMERA.azimuth
+      } else {
+        this.placeStaticStage(this.currentStage)
+      }
     }
     this.staticSwap = undefined
     this.speed = 0

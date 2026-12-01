@@ -155,6 +155,7 @@ export class LabSceneController {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.autoUpdate = false
     this.applyStage('concept')
+    if (this.motion.matches) this.director.freezeForStatic(this.camera, true)
 
     const canvas = this.renderer.domElement
     canvas.style.cssText = 'display: block; width: 100%; height: 100%;'
@@ -202,7 +203,8 @@ export class LabSceneController {
   }
 
   selectFallbackStage(stage: StageId) {
-    if (!this.disposed && this.contextLost) {
+    // Fallback stays interactive until the first successful recovery frame.
+    if (!this.disposed && !this.ready) {
       this.director.acceptFallbackStage(stage)
       this.player.selectStaticStage()
       this.applyStage(stage)
@@ -218,7 +220,7 @@ export class LabSceneController {
     this.player.pause()
     this.idlePaused = true
     this.lastTime = undefined
-    if (this.motion.matches && this.ready) this.director.freezeForStatic(this.camera, true)
+    if (this.motion.matches) this.director.freezeForStatic(this.camera, true)
     this.notifyPlayback()
     this.requestFrame()
   }
