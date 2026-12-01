@@ -16,6 +16,8 @@ import {
 import { BURNT_ORANGE, IVORY, makeSculpture, STONE_DEPTH, STONE_HEIGHT, STONE_WIDTH } from './Sculpture'
 import { STAGES, type StageId } from './stages'
 import { TransitionDirector } from './TransitionDirector'
+import { adjacentStage, ExhibitionPlayer, type PlaybackIntent } from './ExhibitionPlayer'
+import { BasaltGates } from './BasaltGates'
 
 const BEVEL = 0.045
 const GRAPHITE = '#121210'
@@ -23,6 +25,7 @@ const SAND = '#211d19'
 const SCAN_DURATION = 3000
 
 interface SceneEvents {
+  playback: (intent: PlaybackIntent, reduced: boolean) => void
   status: (status: 'ready' | 'fallback') => void
   commit: (stage: StageId, domReady: () => void) => void
   cover: (left: number, right: number, insurance: boolean) => void
@@ -74,7 +77,9 @@ export class LabSceneController {
   private readonly scene = new Scene()
   private readonly camera = new PerspectiveCamera(33, 1, 0.1, 160)
   private readonly sculpture = makeSculpture(makeStoneGeometry(), makeMarbleMaterial())
-  private readonly director = new TransitionDirector()
+  private readonly basalt = new BasaltGates()
+  private readonly director = new TransitionDirector(this.basalt)
+  private readonly player = new ExhibitionPlayer()
   private readonly ground = new Mesh(new PlaneGeometry(240, 240), new MeshStandardMaterial({
     color: SAND,
     roughness: 1,
@@ -145,7 +150,7 @@ export class LabSceneController {
 
     this.rim.position.set(3, 3.8, -3)
     const fill = new HemisphereLight('#efede6', '#514238', 1.15)
-    this.scene.add(this.sculpture.root, this.director.basalt, this.ground, this.key, this.rim, fill)
+    this.scene.add(this.sculpture.root, this.basalt.root, this.ground, this.key, this.rim, fill)
     this.renderer.localClippingEnabled = true
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.autoUpdate = false
@@ -160,22 +165,62 @@ export class LabSceneController {
     this.resizeObserver = new ResizeObserver(this.requestFrame)
     this.resizeObserver.observe(this.host)
     this.mobile.addEventListener('change', this.requestFrame)
-    this.motion.addEventListener('change', this.requestFrame)
+    this.motion.addEventListener('change', this.handleMotionChange)
+    this.notifyPlayback()
     this.watchResolution()
   }
 
   setActive(active: boolean) {
     this.active = active
+    this.player.setVisible(active)
     if (active) this.requestFrame()
     else this.cancelFrame()
   }
 
-  requestStage(stage: StageId) {
-    if (!this.ready || this.disposed || this.contextLost ||
-        !this.director.request(stage, this.motion.matches, this.camera.aspect)) return false
-    this.idlePaused = false
+  setPlaying(playing: boolean) {
+    if (!this.ready || this.disposed || this.contextLost || this.motion.matches) return
+    if (playing === (this.player.intent === 'playing')) return
+    if (!playing) {
+      this.player.pause()
+      this.director.pauseMotion()
+    } else {
+      this.player.play(() => this.director.begin(this.camera))
+      this.idlePaused = false
+      if (!this.director.wiping) this.lastTime = undefined
+    }
+    this.notifyPlayback()
+    this.requestFrame()
+  }
+
+  stepStage(direction: -1 | 1) {
+    if (!this.ready || this.disposed || this.contextLost || !this.motion.matches ||
+        !this.director.requestStatic(adjacentStage(this.director.currentStage, direction))) return false
+    this.player.selectStaticStage()
+    this.notifyPlayback()
     this.requestFrame()
     return true
+  }
+
+  selectFallbackStage(stage: StageId) {
+    if (!this.disposed && this.contextLost) {
+      this.director.acceptFallbackStage(stage)
+      this.player.selectStaticStage()
+      this.applyStage(stage)
+      this.notifyPlayback()
+    }
+  }
+
+  private notifyPlayback() {
+    this.events.playback(this.player.intent, this.motion.matches)
+  }
+
+  private handleMotionChange = () => {
+    this.player.pause()
+    this.idlePaused = true
+    this.lastTime = undefined
+    if (this.motion.matches && this.ready) this.director.freezeForStatic(this.camera, true)
+    this.notifyPlayback()
+    this.requestFrame()
   }
 
   private watchResolution = () => {
@@ -221,15 +266,17 @@ export class LabSceneController {
       }
 
       const reduced = this.motion.matches
-      const delta = this.lastTime === undefined || this.idlePaused ? 0 : Math.min(time - this.lastTime, 50)
+      const delta = this.lastTime === undefined ? 0 : MathUtils.clamp(time - this.lastTime, 0, 50)
       this.lastTime = time
-      this.director.advance(delta, reduced)
+      const idleOrbit = !reduced && !this.idlePaused && this.player.intent === 'awaiting-start'
+      const playing = !reduced && this.ready && this.player.running
+      if (!reduced && !this.idlePaused) this.director.advance(delta, playing, idleOrbit)
       const cover = this.director.positionCamera(this.camera)
       this.events.cover(cover.left, cover.right, cover.insurance)
-      if (this.director.shouldCommit()) {
-        const domReady = this.director.commit()
-        this.applyStage(this.director.currentStage)
-        this.events.commit(this.director.currentStage, domReady)
+      const commit = this.director.takeCommit(this.camera)
+      if (commit) {
+        this.applyStage(commit.stage)
+        this.events.commit(commit.stage, commit.acknowledge)
       }
 
       if (this.director.currentStage === 'architecture') {
@@ -244,7 +291,8 @@ export class LabSceneController {
         this.events.status('ready')
       }
       if (this.director.didRender()) this.events.settled()
-      if ((!reduced && !this.idlePaused && this.director.hasIdleOrbit) || this.director.targetStage) this.requestFrame()
+      if ((!reduced && !this.idlePaused && (this.player.running || idleOrbit || this.director.wiping)) ||
+          this.director.staticPending) this.requestFrame()
       else this.lastTime = undefined
     } catch {
       this.showFallback()
@@ -269,9 +317,11 @@ export class LabSceneController {
   }
 
   private showFallback() {
+    if (this.ready) this.director.freezeForStatic(this.camera, this.motion.matches)
     this.ready = false
     this.idlePaused = true
-    this.director.abort()
+    this.player.pause()
+    this.notifyPlayback()
     this.events.cover(1, 1, false)
     this.events.settled()
     this.events.status('fallback')
@@ -289,6 +339,7 @@ export class LabSceneController {
     if (!this.contextLost || this.restoreAttempted || this.disposed) return
     this.restoreAttempted = true
     this.contextLost = false
+    if (this.motion.matches) this.director.freezeForStatic(this.camera, true)
     this.key.shadow.dispose()
     this.key.shadow.map = null
     this.key.shadow.mapPass = null
@@ -302,14 +353,14 @@ export class LabSceneController {
     this.cancelFrame()
     this.resizeObserver?.disconnect()
     this.mobile.removeEventListener('change', this.requestFrame)
-    this.motion.removeEventListener('change', this.requestFrame)
+    this.motion.removeEventListener('change', this.handleMotionChange)
     this.resolution?.removeEventListener('change', this.watchResolution)
 
     const canvas = this.renderer.domElement
     canvas.removeEventListener('webglcontextlost', this.handleContextLost)
     canvas.removeEventListener('webglcontextrestored', this.handleContextRestored)
     this.sculpture.dispose()
-    this.director.dispose()
+    this.basalt.dispose()
     this.ground.geometry.dispose()
     this.ground.material.dispose()
     this.key.shadow.dispose()

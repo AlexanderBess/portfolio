@@ -1,351 +1,309 @@
+import { MathUtils, PerspectiveCamera } from 'three'
+import type { BasaltGates, Cover } from './BasaltGates'
 import {
-  BufferGeometry,
-  DataTexture,
-  Float32BufferAttribute,
-  LinearFilter,
-  MathUtils,
-  Mesh,
-  MeshBasicMaterial,
-  PerspectiveCamera,
-  Quaternion,
-  RepeatWrapping,
-  SRGBColorSpace,
-  Vector3,
-} from 'three'
-import { seededRandom, STONE_DEPTH, STONE_HEIGHT, STONE_WIDTH } from './Sculpture'
-import { STAGES, type CameraPreset, type StageId } from './stages'
+  angleOffset, ENTRANCE_GATE, ENTRANCE_SPEED, entranceApproach, forwardAnchor, FREE_SPEED,
+  GATE_HALF_ARC, GATES, ROUTE, samplePath, type GateAnchor, type Path,
+} from './spatialRoute'
+import { STAGES, type StageId } from './stages'
 
-const DURATION = 1600
-const COVER_AT = 700
-const COMMIT_AT = 800
-const REVEAL_AT = 900
-const ORBIT_PERIOD = 14000
-const ORBIT_AMPLITUDE = 8
-const ORBIT_SPEED = ORBIT_AMPLITUDE * 2 * Math.PI / ORBIT_PERIOD
-const WALL_RADIUS = 6.75
-const WALL_DEPTH = .32
-const WALL_BOTTOM = -1
-const WALL_TOP = 8
-const WALL_MARGIN = 26
-const COVER_MARGIN = 25
-const TARGET = new Vector3(0, STONE_HEIGHT / 2, 0)
-const UP = new Vector3(0, 1, 0)
-const CORNERS = [-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z =>
-  new Vector3(x * STONE_WIDTH / 2, y * STONE_HEIGHT / 2, z * STONE_DEPTH / 2),
-)))
-const SCREEN_CORNERS = [-1, 1].flatMap(y => [-1, 1].map(x => [x, y]))
+const RESUME_MS = 360
+const COMMIT_LEAD_MS = 85
+const BASE_CAMERA = STAGES.concept.camera
+const HERO_CAMERA = STAGES.delivery.camera
 
-interface Flight {
-  from: CameraPreset
-  to: CameraPreset
-  startSpeed: number
-  endSpeed: number
-  wallStart: number
-  wallEnd: number
-  sweepHalfAngle: number
-  targetStage: StageId
-  elapsed: number
-  instant: boolean
+interface StageSwap {
+  target: StageId
+  committed: boolean
   domReady: boolean
   rendered: boolean
 }
 
-function makeBasalt() {
-  const size = 256
-  const random = seededRandom(181)
-  const pixels = new Uint8Array(size * size * 4)
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4
-      const strata = Math.abs(Math.sin(.10 * x + .28 * y + Math.sin(.11 * y))) < .09 ? -6 : 0
-      const tone = 32 + strata + 5 * Math.sin(x * .048 - y * .02) + 7 * random()
-      pixels.set([tone + 4, tone + 2, tone, 255], i)
-    }
-  }
-  const texture = new DataTexture(pixels, size, size)
-  texture.minFilter = LinearFilter
-  texture.magFilter = LinearFilter
-  texture.wrapS = RepeatWrapping
-  texture.colorSpace = SRGBColorSpace
-  texture.needsUpdate = true
-  const wall = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ map: texture, fog: false }))
-  wall.visible = false
-  return wall
+interface Entrance {
+  gate: GateAnchor
+  center: number
+  phase: 'approach' | 'source' | 'aligned' | 'exit'
+  path: Path
+  elapsed: number
+  rendered: boolean
+  finishThrough?: number
 }
 
-function makeWall(start: number, end: number) {
-  const positions: number[] = []
-  const uvs: number[] = []
-  const indices: number[] = []
-  const segments = 128
-  const point = (angle: number, radius: number, height: number) =>
-    [Math.sin(angle) * radius, height, Math.cos(angle) * radius]
-  function face(a: number, b: number, r1: number, r2: number, u1: number, u2: number) {
-    const index = positions.length / 3
-    positions.push(
-      ...point(a, r1, WALL_BOTTOM), ...point(b, r2, WALL_BOTTOM),
-      ...point(b, r2, WALL_TOP), ...point(a, r1, WALL_TOP),
-    )
-    uvs.push(u1, 0, u2, 0, u2, 1, u1, 1)
-    indices.push(index, index + 1, index + 2, index, index + 2, index + 3)
-  }
-
-  const first = MathUtils.degToRad(start)
-  const last = MathUtils.degToRad(end)
-  const inner = WALL_RADIUS - WALL_DEPTH
-  const tiles = (last - first) * WALL_RADIUS / 2.5
-  for (let i = 0; i < segments; i++) {
-    const a = MathUtils.lerp(first, last, i / segments)
-    const b = MathUtils.lerp(first, last, (i + 1) / segments)
-    face(a, b, WALL_RADIUS, WALL_RADIUS, tiles * i / segments, tiles * (i + 1) / segments)
-  }
-  face(first, first, inner, WALL_RADIUS, -.1, 0)
-  face(last, last, WALL_RADIUS, inner, tiles, tiles + .1)
-  return new BufferGeometry()
-    .setAttribute('position', new Float32BufferAttribute(positions, 3))
-    .setAttribute('uv', new Float32BufferAttribute(uvs, 2))
-    .setIndex(indices)
+function newSwap(target: StageId): StageSwap {
+  return { target, committed: false, domReady: false, rendered: false }
 }
 
-function angleSegment(time: number, duration: number, start: number, end: number, startSpeed: number, endSpeed: number) {
-  const t = time / duration
-  // Cubic Hermite preserves angular velocity at the joins. Tangents are in degrees/ms.
-  return start + t * (t * (3 - 2 * t) * (end - start) +
-    duration * (1 - t) * ((1 - t) * startSpeed - t * endSpeed))
-}
-
-function travelAngle(flight: Flight) {
-  const { elapsed, from, to, startSpeed, endSpeed, wallStart, wallEnd, sweepHalfAngle } = flight
-  const start = from.azimuth
-  const end = to.azimuth
-  const approach = MathUtils.lerp(start, wallStart, .55)
-  const departure = MathUtils.lerp(end, wallEnd, .55)
-  const coveredFrom = wallStart + COVER_MARGIN
-  const coveredTo = wallEnd - COVER_MARGIN
-  const sweepSpeed = 2 * sweepHalfAngle / 220
-  // Ease through each projected edge before accelerating under full cover.
-  // Portrait frusta need a slower angular pass to give the wipe time to read.
-  if (elapsed <= 300) return angleSegment(elapsed, 300, start, approach, startSpeed, .08)
-  if (elapsed <= 400) return angleSegment(elapsed - 300, 100, approach, wallStart - sweepHalfAngle, .08, sweepSpeed)
-  if (elapsed <= 620) return wallStart - sweepHalfAngle + (elapsed - 400) * sweepSpeed
-  if (elapsed <= COVER_AT) return angleSegment(elapsed - 620, 80, wallStart + sweepHalfAngle, coveredFrom, sweepSpeed, .09)
-  if (elapsed <= REVEAL_AT) return angleSegment(elapsed - COVER_AT, 200, coveredFrom, coveredTo, .09, .09)
-  if (elapsed <= 980) return angleSegment(elapsed - REVEAL_AT, 80, coveredTo, wallEnd - sweepHalfAngle, .09, sweepSpeed)
-  if (elapsed <= 1200) return wallEnd - sweepHalfAngle + (elapsed - 980) * sweepSpeed
-  if (elapsed <= 1300) return angleSegment(elapsed - 1200, 100, wallEnd + sweepHalfAngle, departure, sweepSpeed, .08)
-  return angleSegment(elapsed - 1300, 300, departure, end, .08, endSpeed)
+// Integral of smoothstep on [0,1], extended at constant speed after recovery.
+function resumedClock(time: number) {
+  const t = Math.min(1, time / RESUME_MS)
+  return RESUME_MS * t ** 3 * (1 - .5 * t) + Math.max(0, time - RESUME_MS)
 }
 
 export class TransitionDirector {
-  readonly basalt = makeBasalt()
   currentStage: StageId = 'concept'
   stageElapsed = 0
-  private flight?: Flight
-  private orbitElapsed = 0
-  private orbitBase: CameraPreset = STAGES.concept.camera
-  private readonly inverse = new Quaternion()
-  private readonly sample = new Vector3()
-  private readonly ray = new Vector3()
-  private readonly edgePoint = new Vector3()
-  private readonly viewUp = new Vector3()
+  private angle = BASE_CAMERA.azimuth
+  private speed = 0
+  private index?: number
+  private lap = 0
+  private elapsed = 0
+  private ramp = RESUME_MS
+  private crossing?: StageSwap
+  private staticSwap?: StageSwap
+  private entrance?: Entrance
+  private readonly probe = new PerspectiveCamera()
+
+  constructor(private readonly basalt: BasaltGates) {}
+
+  get wiping() {
+    const entrance = this.entrance
+    return !!this.crossing || !!entrance &&
+      (entrance.phase !== 'approach' || this.angle >= entrance.center - GATE_HALF_ARC ||
+        this.angle < (entrance.finishThrough ?? -Infinity))
+  }
+
+  get staticPending() {
+    return !!this.staticSwap
+  }
 
   get targetStage() {
-    return this.flight?.targetStage
+    return (this.staticSwap ?? this.crossing)?.target
   }
 
-  get hasIdleOrbit() {
-    return this.currentStage !== 'delivery'
-  }
-
-  request(stage: StageId, instant: boolean, aspect: number) {
-    if (this.flight || stage === this.currentStage) return false
-    const from = this.orbitPose()
-    const preset = STAGES[stage].camera
-    const turn = MathUtils.euclideanModulo(preset.azimuth - from.azimuth + 180, 360) - 180
-    // The frontal shots share one opening in a stationary basalt arc. Complete
-    // the turn through the covered side, even when the next shot is close by.
-    const to = { ...preset, azimuth: from.azimuth + 360 + turn }
-    const wallStart = from.azimuth + Math.max(0, turn) + WALL_MARGIN
-    const wallEnd = to.azimuth - Math.max(0, turn) - WALL_MARGIN
-    this.flight = {
-      from,
-      to,
-      startSpeed: this.hasIdleOrbit ? Math.max(0, ORBIT_SPEED * Math.cos(this.orbitPhase())) : 0,
-      endSpeed: stage === 'delivery' ? 0 : ORBIT_SPEED,
-      wallStart,
-      wallEnd,
-      sweepHalfAngle: MathUtils.clamp(aspect * 2.1, 1.25, 7),
-      targetStage: stage,
-      elapsed: 0,
-      instant,
-      domReady: false,
-      rendered: false,
+  begin(camera: PerspectiveCamera) {
+    if (this.entrance || this.index !== undefined) return
+    const covered = GATES.find(gate => this.basalt.fullCover(camera, gate))
+    const upcoming = GATES.map(gate => ({
+      gate,
+      center: forwardAnchor(this.angle + .000001, gate.angle),
+    })).sort((a, b) => a.center - b.center)[0]
+    const gate = covered ?? upcoming.gate
+    const center = covered ? this.angle - angleOffset(this.angle, gate.angle) : upcoming.center
+    this.entrance = {
+      gate, center, phase: covered ? 'source' : 'approach',
+      path: entranceApproach(this.angle, Math.max(this.angle, center), this.speed),
+      elapsed: 0, rendered: false,
     }
-    if (!instant) {
-      this.basalt.geometry.dispose()
-      this.basalt.geometry = makeWall(wallStart, wallEnd)
-    }
-    return true
+    this.ramp = RESUME_MS
   }
 
-  advance(delta: number, reduced: boolean) {
-    const flight = this.flight
-    if (!flight) {
-      this.stageElapsed += delta
-      if (!reduced && this.hasIdleOrbit) this.orbitElapsed += delta
+  pauseMotion() {
+    if (!this.wiping) this.ramp = 0
+  }
+
+  advance(delta: number, playing: boolean, idle: boolean) {
+    if (this.staticSwap) return
+    if (!this.entrance && this.index === undefined) {
+      if (idle) {
+        this.speed = FREE_SPEED
+        this.angle += delta * this.speed
+      }
       return
     }
 
-    if (reduced) flight.instant = true
-    const canReveal = flight.domReady && flight.rendered
-    flight.elapsed = flight.instant
-      ? (canReveal ? DURATION : COMMIT_AT)
-      : Math.min(flight.elapsed + delta, canReveal ? DURATION : REVEAL_AT)
+    const segment = this.index === undefined ? undefined : ROUTE[this.index]
+    if (segment?.gate && this.elapsed === segment.duration / 2 &&
+        (!this.crossing?.domReady || !this.crossing.rendered)) {
+      this.ramp = 0
+      return
+    }
+    if ((playing || this.wiping) && this.ramp < RESUME_MS) {
+      const eased = resumedClock(this.ramp + delta) - resumedClock(this.ramp)
+      this.ramp = Math.min(RESUME_MS, this.ramp + delta)
+      delta = eased
+    }
+    while (delta > 0 && (playing || this.wiping)) {
+      delta = this.entrance ? this.advanceEntrance(delta, this.entrance) : this.advanceRoute(delta)
+    }
+    if (!playing) this.pauseMotion()
   }
 
-  shouldCommit() {
-    return !!this.flight && this.flight.elapsed >= COMMIT_AT && this.currentStage !== this.flight.targetStage
+  private advanceRoute(delta: number) {
+    const index = this.index!
+    const segment = ROUTE[index]
+    let limit = segment.duration
+    if (segment.gate) {
+      const swap = this.crossing ??= newSwap(segment.stage)
+      if (!swap.domReady || !swap.rendered) limit /= 2
+    }
+    const used = Math.min(delta, limit - this.elapsed)
+    if (used <= 0) return 0
+    this.elapsed += used
+    const sample = samplePath(segment, this.elapsed)
+    this.angle = sample.angle + this.lap
+    this.speed = sample.speed
+    if (!segment.gate) this.stageElapsed += used
+    if (this.elapsed < segment.duration) return 0
+    this.index = (index + 1) % ROUTE.length
+    if (!this.index) this.lap += 360
+    this.elapsed = 0
+    this.crossing = undefined
+    return delta - used
   }
 
-  commit() {
-    const flight = this.flight!
-    this.currentStage = flight.targetStage
+  private advanceEntrance(delta: number, entrance: Entrance) {
+    if (entrance.phase === 'source' || entrance.phase === 'aligned') return 0
+    const { path } = entrance
+    const used = Math.min(delta, path.duration - entrance.elapsed)
+    entrance.elapsed += used
+    const sample = samplePath(path, entrance.elapsed)
+    this.angle = sample.angle
+    this.speed = sample.speed
+    if (entrance.elapsed < path.duration) return 0
+    if (entrance.phase === 'approach') {
+      entrance.phase = 'source'
+      entrance.rendered = false
+      return 0
+    }
+    this.lap = entrance.center - ENTRANCE_GATE.angle
+    this.index = 0
+    this.elapsed = 0
     this.stageElapsed = 0
-    return () => { flight.domReady = true }
+    this.entrance = undefined
+    return delta - used
+  }
+
+  positionCamera(camera: PerspectiveCamera): Cover {
+    if (this.staticSwap && !this.staticSwap.committed) this.placeStaticStage(this.staticSwap.target)
+    this.fit(camera, this.angle)
+    const entrance = this.entrance
+    if (entrance?.phase === 'source' && entrance.rendered) this.alignEntrance(camera, entrance)
+    if (entrance?.phase === 'aligned') {
+      if (!this.basalt.fullCover(camera, ENTRANCE_GATE)) throw new Error('Entrance gate lost coverage')
+      if (entrance.rendered) this.startEntranceExit(entrance)
+    }
+    const segment = this.index === undefined ? undefined : ROUTE[this.index]
+    if (segment?.gate && this.crossing) {
+      const waiting = this.crossing.committed && (!this.crossing.domReady || !this.crossing.rendered)
+      const atCenter = this.elapsed === segment.duration / 2
+      if ((waiting || atCenter) && !this.basalt.fullCover(camera, segment.gate)) {
+        if (atCenter) throw new Error(`${segment.gate.id} cannot cover the exhibit at its commit point`)
+        // A resize before DOM acknowledgment can uncover a flip that already committed.
+        return { left: 0, right: 1, insurance: true }
+      }
+    }
+    return this.basalt.projectCover(camera, this.angle)
+  }
+
+  private alignEntrance(camera: PerspectiveCamera, entrance: Entrance) {
+    if (entrance.gate === ENTRANCE_GATE) {
+      if (!this.basalt.fullCover(camera, ENTRANCE_GATE)) throw new Error('Entrance gate cannot cover the exhibit')
+      this.startEntranceExit(entrance)
+      return
+    }
+    const offset = this.angle - entrance.center
+    const center = forwardAnchor(this.angle, ENTRANCE_GATE.angle)
+    this.probe.aspect = camera.aspect
+    this.probe.near = camera.near
+    this.probe.far = camera.far
+    this.probe.updateProjectionMatrix()
+    this.fit(this.probe, center + offset)
+    if (!this.basalt.fullCover(camera, entrance.gate) || !this.basalt.fullCover(this.probe, ENTRANCE_GATE)) {
+      entrance.finishThrough = entrance.center + GATE_HALF_ARC
+      entrance.gate = ENTRANCE_GATE
+      entrance.center = center
+      entrance.path = entranceApproach(this.angle, center, this.speed)
+      entrance.elapsed = 0
+      entrance.phase = 'approach'
+      return
+    }
+    entrance.center = center
+    entrance.phase = 'aligned'
+    entrance.rendered = false
+    this.angle = center + offset
+    this.fit(camera, this.angle)
+  }
+
+  private startEntranceExit(entrance: Entrance) {
+    const end = entrance.center + GATE_HALF_ARC
+    entrance.path = {
+      from: this.angle, to: end, duration: (end - this.angle) / ((this.speed + ENTRANCE_SPEED) / 2),
+      startSpeed: this.speed, endSpeed: ENTRANCE_SPEED,
+    }
+    entrance.elapsed = 0
+    entrance.phase = 'exit'
+  }
+
+  takeCommit(camera: PerspectiveCamera) {
+    const swap = this.staticSwap ?? this.crossing
+    if (!swap || swap.committed || swap.target === this.currentStage) return
+    if (!this.staticSwap) {
+      const segment = ROUTE[this.index!]
+      if (!segment.gate || this.elapsed < segment.duration / 2 - COMMIT_LEAD_MS ||
+          !this.basalt.fullCover(camera, segment.gate)) return
+    }
+    swap.committed = true
+    this.currentStage = swap.target
+    this.stageElapsed = this.staticSwap ? this.elapsed : 0
+    return { stage: swap.target, acknowledge: () => { swap.domReady = true } }
   }
 
   didRender() {
-    const flight = this.flight
-    if (!flight || flight.targetStage !== this.currentStage) return false
-    flight.rendered = true
-    if (flight.elapsed < DURATION || !flight.domReady) return false
-    this.settle(flight)
+    if (this.entrance) this.entrance.rendered = true
+    const swap = this.staticSwap ?? this.crossing
+    if (!swap?.committed) return false
+    swap.rendered = true
+    if (!this.staticSwap || !swap.domReady) return false
+    this.staticSwap = undefined
     return true
   }
 
-  abort() {
-    const flight = this.flight
-    if (flight?.targetStage === this.currentStage) this.settle(flight)
-    this.flight = undefined
-    this.basalt.visible = false
+  freezeForStatic(camera: PerspectiveCamera, reduced: boolean) {
+    const cover = this.basalt.projectCover(camera, this.angle)
+    if ((reduced && this.currentStage === 'delivery') ||
+        this.wiping || cover.left < cover.right || (this.staticSwap && !this.staticSwap.committed)) {
+      if (this.index === undefined && !this.entrance) this.angle = BASE_CAMERA.azimuth
+      else this.placeStaticStage(this.currentStage)
+    }
+    this.staticSwap = undefined
+    this.speed = 0
+    this.ramp = 0
   }
 
-  private settle(flight: Flight) {
-    if (!flight.instant || flight.targetStage === 'delivery') {
-      this.orbitBase = flight.to
-      this.orbitElapsed = 0
-    }
-    this.flight = undefined
-    this.basalt.visible = false
+  requestStatic(stage: StageId) {
+    if (this.targetStage || stage === this.currentStage) return false
+    this.staticSwap = newSwap(stage)
+    return true
   }
 
-  positionCamera(camera: PerspectiveCamera) {
-    const flight = this.flight
-    if (!flight || flight.instant) {
-      this.basalt.visible = false
-      const pose = flight?.targetStage === 'delivery' ? flight.to : flight?.from ?? this.orbitPose()
-      this.fit(camera, pose)
-      return { left: 1, right: 1, insurance: false }
-    }
+  acceptFallbackStage(stage: StageId) {
+    this.placeStaticStage(stage)
+    this.currentStage = stage
+    this.stageElapsed = this.elapsed
+  }
 
-    this.basalt.visible = true
-    const mix = MathUtils.smootherstep(flight.elapsed, COVER_AT, REVEAL_AT)
-    const azimuth = travelAngle(flight)
-    this.fit(camera, {
+  private placeStaticStage(stage: StageId) {
+    const index = ROUTE.findIndex(segment => !segment.gate && segment.stage === stage)
+    const segment = ROUTE[index]
+    this.index = index
+    // The living shot travels at a constant rate. Static Delivery parks at 30°
+    // and resumes from that same point in the shot.
+    this.elapsed = stage === 'delivery'
+      ? (forwardAnchor(segment.from, HERO_CAMERA.azimuth) - segment.from) / segment.startSpeed
+      : segment.duration / 2
+    const angle = samplePath(segment, this.elapsed).angle
+    this.angle = angle + 360 * Math.floor((this.angle - angle + 180) / 360)
+    this.lap = this.angle - angle
+    this.entrance = undefined
+    this.crossing = undefined
+    this.speed = 0
+    this.ramp = 0
+  }
+
+  private fit(camera: PerspectiveCamera, azimuth: number) {
+    const segment = this.index === undefined ? undefined : ROUTE[this.index]
+    let hero = 0
+    if (segment?.camera === 'to-hero') {
+      hero = MathUtils.smootherstep(azimuth - this.lap, segment.from, segment.to)
+    } else if (segment?.camera === 'from-hero') {
+      hero = 1 - MathUtils.smootherstep(azimuth - this.lap, segment.from, segment.to)
+    } else if (segment?.camera === 'hero') {
+      hero = 1
+    }
+    this.basalt.fit(camera, {
       azimuth,
-      elevation: MathUtils.lerp(flight.from.elevation, flight.to.elevation, mix),
-      fov: MathUtils.lerp(flight.from.fov, flight.to.fov, mix),
-      framing: MathUtils.lerp(flight.from.framing, flight.to.framing, mix),
+      elevation: MathUtils.lerp(BASE_CAMERA.elevation, HERO_CAMERA.elevation, hero),
+      fov: MathUtils.lerp(BASE_CAMERA.fov, HERO_CAMERA.fov, hero),
+      framing: MathUtils.lerp(BASE_CAMERA.framing, HERO_CAMERA.framing, hero),
     })
-    if (this.fillsFrustum(camera, azimuth, flight.wallStart, flight.wallEnd)) {
-      return { left: 0, right: 1, insurance: false }
-    }
-    if (flight.elapsed >= COVER_AT && flight.elapsed <= REVEAL_AT) {
-      return { left: 0, right: 1, insurance: true }
-    }
-
-    // Entry masks from its leading edge to the right. Exit masks from the
-    // left to the trailing edge, so the freshly committed copy opens at right.
-    const entering = flight.elapsed < COVER_AT
-    const edge = this.projectEdge(camera, entering ? flight.wallStart : flight.wallEnd, entering)
-    return entering ? { left: edge, right: 1, insurance: false } : { left: 0, right: edge, insurance: false }
-  }
-
-  private fillsFrustum(camera: PerspectiveCamera, azimuth: number, start: number, end: number) {
-    const { x, y, z } = camera.position
-    const tangent = Math.tan(MathUtils.degToRad(camera.fov / 2))
-    const c = x * x + z * z - WALL_RADIUS * WALL_RADIUS
-    return SCREEN_CORNERS.every(([sx, sy]) => {
-      const ray = this.ray.set(sx * tangent * camera.aspect, sy * tangent, -1).applyQuaternion(camera.quaternion)
-      const a = ray.x * ray.x + ray.z * ray.z
-      const b = x * ray.x + z * ray.z
-      const discriminant = b * b - a * c
-      if (discriminant < 0) return false
-      const t = (-b - Math.sqrt(discriminant)) / a
-      if (t <= camera.near) return false
-      const height = y + t * ray.y
-      const angle = MathUtils.radToDeg(Math.atan2(x + t * ray.x, z + t * ray.z))
-      const unwrapped = azimuth + MathUtils.euclideanModulo(angle - azimuth + 180, 360) - 180
-      return height > WALL_BOTTOM && height < WALL_TOP && unwrapped > start + .2 && unwrapped < end - .2
-    })
-  }
-
-  private projectEdge(camera: PerspectiveCamera, azimuth: number, entering: boolean) {
-    const angle = MathUtils.degToRad(azimuth)
-    this.viewUp.copy(UP).applyQuaternion(this.inverse)
-    let edge = entering ? 1 : 0
-    for (const radius of [WALL_RADIUS, WALL_RADIUS - WALL_DEPTH]) {
-      const point = this.edgePoint.set(radius * Math.sin(angle), 0, radius * Math.cos(angle))
-        .applyMatrix4(camera.matrixWorldInverse)
-      // Evaluate the vertical edge where it crosses the horizontal centerline.
-      const depth = -(point.z - point.y * this.viewUp.z / this.viewUp.y)
-      if (depth <= camera.near) continue
-      const fraction = (point.x * camera.projectionMatrix.elements[0] / depth + 1) / 2
-      edge = entering ? Math.min(edge, fraction) : Math.max(edge, fraction)
-    }
-    return MathUtils.clamp(edge, 0, 1)
-  }
-
-  private orbitPhase() {
-    return this.orbitElapsed / ORBIT_PERIOD * Math.PI * 2
-  }
-
-  private orbitPose(): CameraPreset {
-    if (!this.hasIdleOrbit) return this.orbitBase
-    const phase = this.orbitPhase()
-    return {
-      ...this.orbitBase,
-      azimuth: this.orbitBase.azimuth + ORBIT_AMPLITUDE * Math.sin(phase),
-      elevation: this.orbitBase.elevation + .65 * Math.sin(phase * 2),
-    }
-  }
-
-  private fit(camera: PerspectiveCamera, pose: CameraPreset) {
-    const azimuth = MathUtils.degToRad(pose.azimuth)
-    const elevation = MathUtils.degToRad(pose.elevation)
-    this.sample.set(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation))
-    camera.position.copy(TARGET).add(this.sample)
-    camera.lookAt(TARGET)
-    this.inverse.copy(camera.quaternion).invert()
-    const halfFov = Math.tan(MathUtils.degToRad(pose.fov / 2))
-    let distance = (WALL_RADIUS + .42) / Math.cos(elevation)
-    for (const corner of CORNERS) {
-      this.sample.copy(corner).applyQuaternion(this.inverse)
-      const width = Math.abs(this.sample.x) / (halfFov * camera.aspect * .86)
-      const height = Math.abs(this.sample.y) / (halfFov * pose.framing)
-      distance = Math.max(distance, this.sample.z + Math.max(width, height))
-    }
-    camera.position.set(0, 0, distance).applyQuaternion(camera.quaternion).add(TARGET)
-    if (camera.fov !== pose.fov) {
-      camera.fov = pose.fov
-      camera.updateProjectionMatrix()
-    }
-    camera.updateMatrixWorld()
-  }
-
-  dispose() {
-    this.basalt.geometry.dispose()
-    this.basalt.material.map?.dispose()
-    this.basalt.material.dispose()
   }
 }

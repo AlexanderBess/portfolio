@@ -1,7 +1,7 @@
 <template>
   <section id="engineering-lab" ref="lab" class="lab bd-surface" aria-labelledby="engineering-lab-heading">
     <div ref="viewport" class="lab-viewport" :class="{ 'is-ready': status === 'ready' }">
-      <div v-if="status !== 'ready'" class="lab-poster" aria-hidden="true">
+      <div v-if="status !== 'ready'" class="lab-poster" :data-preview-stage="currentStage" aria-hidden="true">
         <div class="lab-stone"></div>
       </div>
       <div ref="canvasHost" class="lab-canvas" aria-hidden="true"></div>
@@ -20,30 +20,36 @@
         <div class="lab-narrative-cover" aria-hidden="true"></div>
       </div>
       <p role="status">{{ status === 'fallback' ? t('fallback') : '' }}</p>
-      <fieldset v-if="isDev" class="lab-inspection">
-        <legend class="bd-mono">{{ t('inspection') }}</legend>
+      <div ref="controls" class="lab-controls">
+        <template v-if="staticNavigation">
+          <button type="button" :disabled="status === 'pending'" :aria-disabled="busy" @click="stepStage(-1)">
+            {{ t('previous') }}
+          </button>
+          <button type="button" :disabled="status === 'pending'" :aria-disabled="busy" @click="stepStage(1)">
+            {{ t('next') }}
+          </button>
+        </template>
         <button
-          v-for="stage in STAGE_IDS"
-          :key="stage"
+          v-else
           type="button"
-          :data-stage-request="stage"
+          :class="{ 'lab-begin': intent === 'awaiting-start' }"
+          :data-action="intent === 'playing' ? 'pause' : 'play'"
           :disabled="status !== 'ready'"
-          :aria-disabled="busy || stage === currentStage"
-          :aria-pressed="stage === currentStage"
-          @click="requestStage(stage)"
+          @click="setPlaying"
         >
-          {{ t(`stage.${stage}.name`) }}
+          {{ t(intent === 'awaiting-start' ? 'begin' : intent === 'playing' ? 'pause' : 'resume') }}
         </button>
-      </fieldset>
+      </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LabSceneController } from './LabSceneController'
-import { STAGE_IDS, type StageId } from './stages'
+import type { StageId } from './stages'
+import { adjacentStage, type PlaybackIntent } from './ExhibitionPlayer'
 
 const { t } = useI18n({
   useScope: 'local',
@@ -51,8 +57,12 @@ const { t } = useI18n({
     en: {
       title: 'The Art of Building',
       label: 'Form from Chaos',
-      inspection: 'Dev stage inspection',
-      fallback: 'Showing a static preview of the original marble block.',
+      begin: 'Begin the experience',
+      pause: 'Pause',
+      resume: 'Resume',
+      previous: 'Previous stage',
+      next: 'Next stage',
+      fallback: 'Showing a simplified static preview.',
       stage: {
         concept: { name: 'Concept', first: 'Everything begins', second: 'with an idea.' },
         architecture: { name: 'Architecture', first: 'Give the idea', second: 'a structure.' },
@@ -64,8 +74,12 @@ const { t } = useI18n({
     ru: {
       title: 'Искусство созидания',
       label: 'Форма из хаоса',
-      inspection: 'Проверка этапов · режим разработки',
-      fallback: 'Показано статичное изображение исходного мраморного блока.',
+      begin: 'Начать',
+      pause: 'Пауза',
+      resume: 'Продолжить',
+      previous: 'Предыдущий этап',
+      next: 'Следующий этап',
+      fallback: 'Показано упрощённое статичное изображение.',
       stage: {
         concept: { name: 'Концепция', first: 'Всё начинается', second: 'с идеи.' },
         architecture: { name: 'Архитектура', first: 'Придайте идее', second: 'структуру.' },
@@ -77,13 +91,16 @@ const { t } = useI18n({
   },
 })
 
-const isDev = import.meta.env.DEV
 const lab = ref<HTMLElement | null>(null)
+const controls = ref<HTMLDivElement | null>(null)
 const viewport = ref<HTMLDivElement | null>(null)
 const canvasHost = ref<HTMLDivElement | null>(null)
 const status = ref<'pending' | 'ready' | 'fallback'>('pending')
 const currentStage = ref<StageId>('concept')
 const busy = ref(false)
+const intent = ref<PlaybackIntent>('awaiting-start')
+const reduced = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+const staticNavigation = computed(() => reduced.value || status.value === 'fallback')
 let scene: LabSceneController | undefined
 let sceneModule: typeof import('./LabSceneController') | undefined
 let observer: IntersectionObserver | undefined
@@ -92,9 +109,26 @@ let loading = false
 let initializationFailed = false
 let unmounted = false
 
-function requestStage(stage: StageId) {
-  if (scene?.requestStage(stage)) busy.value = true
+function setPlaying(event: MouseEvent) {
+  scene?.setPlaying((event.currentTarget as HTMLButtonElement).dataset.action === 'play')
 }
+
+function stepStage(direction: -1 | 1) {
+  if (busy.value) return
+  if (status.value === 'fallback') {
+    const stage = adjacentStage(currentStage.value, direction)
+    scene?.selectFallbackStage(stage)
+    currentStage.value = stage
+  } else if (scene?.stepStage(direction)) {
+    busy.value = true
+  }
+}
+
+watch(staticNavigation, async () => {
+  if (!controls.value?.contains(document.activeElement)) return
+  await nextTick()
+  controls.value?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+})
 
 function setCover(left: number, right: number, insurance: boolean) {
   const element = lab.value
@@ -120,6 +154,10 @@ async function updateVisibility() {
     if (unmounted || !inViewport || document.hidden || !canvasHost.value) return
 
     scene = sceneModule.LabSceneController.create(canvasHost.value, {
+      playback: (nextIntent, nextReduced) => {
+        intent.value = nextIntent
+        reduced.value = nextReduced
+      },
       status: (nextStatus) => { status.value = nextStatus },
       commit: (stage, acknowledge) => {
         currentStage.value = stage
@@ -174,7 +212,7 @@ onBeforeUnmount(() => {
 .lab-viewport {
   position: relative;
   height: clamp(360px, 73svh, 920px);
-  /* Keep very wide windows within the basalt arc's full-frustum coverage. */
+  /* Keep very wide windows within the gates' full-frustum coverage. */
   min-height: 25vw;
   overflow: hidden;
   isolation: isolate;
@@ -217,6 +255,26 @@ onBeforeUnmount(() => {
   box-shadow: 16px 17px 24px #0008;
 }
 
+.lab-poster[data-preview-stage='architecture'] .lab-stone {
+  box-shadow: inset 0 2px var(--bd-accent), 16px 17px 24px #0008;
+}
+
+.lab-poster:is([data-preview-stage='implementation'], [data-preview-stage='refinement'], [data-preview-stage='delivery']) .lab-stone {
+  height: 72%;
+  clip-path: polygon(34% 3%, 61% 0, 75% 10%, 79% 26%, 68% 40%, 68% 47%, 93% 62%, 98% 71%,
+    73% 81%, 69% 91%, 88% 91%, 88% 100%, 12% 100%, 12% 91%, 31% 91%, 28% 81%, 1% 71%,
+    7% 62%, 32% 47%, 32% 40%, 24% 28%, 24% 14%);
+}
+
+.lab-poster[data-preview-stage='implementation'] .lab-stone {
+  clip-path: polygon(34% 3%, 61% 0, 75% 10%, 79% 26%, 68% 40%, 68% 47%, 95% 54%, 100% 100%,
+    0 100%, 0 57%, 32% 47%, 32% 40%, 24% 28%, 24% 14%);
+}
+
+.lab-poster[data-preview-stage='delivery'] .lab-stone {
+  background: linear-gradient(68deg, #a79585, var(--lab-ivory) 68%, #c3b3a3 92%);
+}
+
 .lab-caption {
   padding-block: .75rem 2rem;
 
@@ -244,18 +302,15 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.lab-inspection {
+.lab-controls {
   display: flex;
   flex-wrap: wrap;
   gap: .4rem;
-  border: 0;
-  padding: 0;
   margin: .65rem 0 0;
-
-  legend { margin-bottom: .4rem; color: var(--bd-muted); }
 
   button {
     min-block-size: 44px;
+    min-inline-size: 7rem;
     padding: .3rem .65rem;
     border: 1px solid var(--bd-line);
     background: var(--bd-panel);
@@ -263,8 +318,12 @@ onBeforeUnmount(() => {
     font: inherit;
     font-size: .8rem;
 
-    &[aria-pressed='true'] { border-color: var(--bd-accent); }
     &:disabled { color: var(--bd-muted); }
+  }
+
+  .lab-begin {
+    background: transparent;
+    border-color: var(--bd-accent);
   }
 }
 
