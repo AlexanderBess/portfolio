@@ -1,13 +1,14 @@
 import { Group, MathUtils, Matrix4, PerspectiveCamera, Vector3 } from 'three'
-import { STONE_DEPTH, STONE_HEIGHT, STONE_WIDTH } from './Sculpture'
 import { angleOffset, GATES, type GateAnchor } from './spatialRoute'
-import type { CameraPreset } from './stages'
 
 const GATE_RADIUS = 7.42
+const ORBIT_RADIUS = GATE_RADIUS + .31
+const AIM_HEIGHT = 1.14
+const CAMERA_HEIGHT = AIM_HEIGHT + ORBIT_RADIUS * Math.tan(MathUtils.degToRad(5.5))
+const VERTICAL_FOV = 22
+const MIN_HORIZONTAL_HALF_TANGENT = .155
 const BOTTOM = -.12
-const STONE_HALF_HEIGHT = STONE_HEIGHT / 2
-const STONE_RADIUS = Math.hypot(STONE_WIDTH, STONE_DEPTH) / 2
-const TARGET = new Vector3(0, STONE_HALF_HEIGHT, 0)
+const TARGET = new Vector3(0, AIM_HEIGHT, 0)
 const UP = new Vector3(0, 1, 0)
 
 function footprint({ halfWidth: w, depth: d }: GateAnchor) {
@@ -44,24 +45,15 @@ export class BasaltGates {
   private readonly ray = new Vector3()
   private readonly viewUp = new Vector3()
 
-  fit(camera: PerspectiveCamera, pose: CameraPreset) {
-    const azimuth = MathUtils.degToRad(MathUtils.euclideanModulo(pose.azimuth, 360))
-    const elevation = MathUtils.degToRad(pose.elevation)
-    const sin = Math.sin(elevation)
-    const cos = Math.cos(elevation)
-    const halfFov = Math.tan(MathUtils.degToRad(pose.fov / 2))
-    const vertical = 1 / (halfFov * pose.framing)
-    const horizontal = 1 / (halfFov * camera.aspect * .86)
-    // Fit the original block at all angles and keep the lens outside the gates.
-    const top = STONE_HALF_HEIGHT * Math.abs(sin + cos * vertical) + STONE_RADIUS * Math.abs(cos - sin * vertical)
-    const bottom = STONE_HALF_HEIGHT * Math.abs(sin - cos * vertical) + STONE_RADIUS * Math.abs(cos + sin * vertical)
-    const width = STONE_HALF_HEIGHT * Math.abs(sin) + STONE_RADIUS * Math.hypot(cos, horizontal)
-    const distance = Math.max(top, bottom, width, (GATE_RADIUS + .30) / cos)
-    this.vector.set(Math.sin(azimuth) * cos, sin, Math.cos(azimuth) * cos)
-    camera.position.copy(TARGET).addScaledVector(this.vector, distance)
+  fit(camera: PerspectiveCamera, azimuth: number) {
+    const angle = MathUtils.degToRad(MathUtils.euclideanModulo(azimuth, 360))
+    camera.position.set(ORBIT_RADIUS * Math.sin(angle), CAMERA_HEIGHT, ORBIT_RADIUS * Math.cos(angle))
     camera.lookAt(TARGET)
-    if (camera.fov !== pose.fov) {
-      camera.fov = pose.fov
+    // Keep the whole quarry block in narrow layouts. The lens depends only on aspect.
+    const widthFit = MathUtils.radToDeg(2 * Math.atan(MIN_HORIZONTAL_HALF_TANGENT / camera.aspect))
+    const fov = Math.max(VERTICAL_FOV, widthFit)
+    if (camera.fov !== fov) {
+      camera.fov = fov
       camera.updateProjectionMatrix()
     }
     camera.updateMatrixWorld()

@@ -1,23 +1,47 @@
 import {
-  DoubleSide,
+  Box3,
+  Box3Helper,
   Group,
   InstancedMesh,
+  type LineBasicMaterial,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
   Plane,
-  PlaneGeometry,
   Vector3,
 } from 'three'
 import { type loadLabModels } from './labModels'
+import { finishMarble } from './labMaterials'
 import { STAGES, type StageId } from './stages'
 
 export const STONE_WIDTH = 1.46
-export const STONE_HEIGHT = 3.5
+// Tallest registered carving is 2.149887. Keep 0.15 units of quarry stock above it.
+export const STONE_HEIGHT = 2.3
 export const STONE_DEPTH = 1.22
 export const BURNT_ORANGE = '#f58a53'
+
+function makeScanMaterial(clip: Plane) {
+  const material = new MeshBasicMaterial({ color: '#1a100b', clippingPlanes: [clip] })
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vScanHeight;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvScanHeight = position.y;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vScanHeight;')
+      .replace('#include <color_fragment>', /* glsl */ `
+        #include <color_fragment>
+        float level = vScanHeight * 24.0;
+        float pixel = clamp(fwidth(level), .01, .55);
+        float contour = abs(fract(level + .5) - .5);
+        float trace = (1.0 - smoothstep(.018, .018 + pixel, contour)) * .15 / (.15 + pixel);
+        float major = 1.0 - step(.1, mod(floor(level + .5), 5.0));
+        diffuseColor.rgb += vec3(.74, .252, .058) * trace * (.67 + .33 * major);
+      `)
+  }
+  return material
+}
 
 function seededRandom(seed: number) {
   return () => {
@@ -83,6 +107,13 @@ function makeFragments(model: Group) {
 type SculptureModels = Awaited<ReturnType<typeof loadLabModels>>
 
 export function makeSculpture({ conceptModel, deliveryModel, implementationModel, refinementModel, fragmentModel }: SculptureModels) {
+  conceptModel.scale.y = STONE_HEIGHT / 3.5
+  finishMarble(conceptModel, 'raw')
+  finishMarble(implementationModel, 'raw')
+  finishMarble(refinementModel, 'raw', 'subtle')
+  finishMarble(deliveryModel, 'satin', 'full')
+  finishMarble(fragmentModel, 'raw')
+
   const root = new Group()
   const above = new Plane(new Vector3(0, 1, 0), 0)
   const below = new Plane(new Vector3(0, -1, 0), 0)
@@ -92,21 +123,22 @@ export function makeSculpture({ conceptModel, deliveryModel, implementationModel
     const material: MeshStandardMaterial = object.material
     if (caps.has(material)) return
     const cap = material.clone()
+    // Three does not clone custom shader hooks.
+    cap.onBeforeCompile = material.onBeforeCompile
+    cap.customProgramCacheKey = material.customProgramCacheKey
     cap.clippingPlanes = [above]
     caps.set(material, cap)
   })
 
-  const windowMaterial = new MeshBasicMaterial({
-    color: BURNT_ORANGE, transparent: true, opacity: .16, depthWrite: false, clippingPlanes: [below],
-  })
-  const scanMaterial = new MeshStandardMaterial({
-    color: '#ffc09c', emissive: '#ff661f', emissiveIntensity: .46, roughness: .86, clippingPlanes: [below],
-  })
-  const planeMaterial = new MeshBasicMaterial({
-    color: '#f7935d', side: DoubleSide, transparent: true, opacity: .42, depthWrite: false,
-  })
+  const scanMaterial = makeScanMaterial(below)
   const shadowMaterial = new MeshBasicMaterial({ colorWrite: false, depthWrite: false })
   const scan = new Group()
+  const envelope = new Box3Helper(new Box3().setFromObject(conceptModel), '#a55f38')
+  const outline = envelope.material as LineBasicMaterial
+  outline.clippingPlanes = [below]
+  outline.transparent = true
+  outline.opacity = .25
+  outline.depthWrite = false
 
   function scanCopy(model: Group, materialFor: (mesh: Mesh) => Mesh['material'], renderOrder = 0, castShadow = false) {
     const copy = model.clone()
@@ -119,15 +151,11 @@ export function makeSculpture({ conceptModel, deliveryModel, implementationModel
     return copy
   }
 
-  const sweep = new Mesh(new PlaneGeometry(STONE_WIDTH, STONE_DEPTH), planeMaterial)
-  sweep.rotation.x = -Math.PI / 2
-  sweep.renderOrder = 3
   scan.add(
     scanCopy(conceptModel, () => shadowMaterial, 0, true),
     scanCopy(conceptModel, mesh => caps.get(mesh.material as MeshStandardMaterial)!),
-    scanCopy(conceptModel, () => windowMaterial, 2),
     scanCopy(deliveryModel, () => scanMaterial),
-    sweep,
+    envelope,
   )
 
   const forms = {
@@ -149,13 +177,11 @@ export function makeSculpture({ conceptModel, deliveryModel, implementationModel
     setScanHeight(height: number) {
       above.constant = -height
       below.constant = height
-      sweep.position.y = height
-      sweep.visible = height < STONE_HEIGHT
     },
     dispose() {
       debris.dispose()
-      sweep.geometry.dispose()
-      for (const material of [...caps.values(), windowMaterial, scanMaterial, planeMaterial, shadowMaterial]) {
+      envelope.dispose()
+      for (const material of [...caps.values(), scanMaterial, shadowMaterial]) {
         material.dispose()
       }
     },

@@ -1,4 +1,4 @@
-import { STAGES, type StageId } from './stages'
+import type { StageId } from './stages'
 
 export interface GateAnchor {
   readonly id: string
@@ -21,6 +21,8 @@ export const GATES = [
 export const ENTRANCE_GATE = GATES[4]
 export const GATE_HALF_ARC = 10
 export const CYCLE_START = ENTRANCE_GATE.angle + GATE_HALF_ARC
+export const IDLE_AZIMUTH = 28
+export const HERO_AZIMUTH = 30
 export const FREE_SPEED = 5 / 1000
 export const ENTRANCE_SPEED = 10 / 1000
 
@@ -33,8 +35,7 @@ export interface Path {
   readonly profile?: 'decelerate'
 }
 
-type CameraMotion = 'to-hero' | 'hero' | 'from-hero'
-type Segment = Path & { readonly camera?: CameraMotion } & (
+type Segment = Path & (
   | { readonly gate: GateAnchor; readonly stage: StageId }
   | { readonly gate?: undefined; readonly stage?: StageId }
 )
@@ -44,16 +45,15 @@ function path(from: number, to: number, duration: number, startSpeed: number, en
 }
 
 function travel(from: number, to: number, duration: number, startSpeed: number, endSpeed: number,
-  stage?: StageId, camera?: CameraMotion): Segment {
-  return { ...path(from, to, duration, startSpeed, endSpeed), stage, camera }
+  stage?: StageId): Segment {
+  return { ...path(from, to, duration, startSpeed, endSpeed), stage }
 }
 
 const entry = (center: number) => center - GATE_HALF_ARC
 const exit = (center: number) => center + GATE_HALF_ARC
 
-function crossing(gate: GateAnchor, center: number, startSpeed: number, endSpeed: number, stage: StageId,
-  camera?: CameraMotion): Segment {
-  return { ...path(entry(center), exit(center), 1600, startSpeed, endSpeed), stage, gate, camera }
+function crossing(gate: GateAnchor, center: number, startSpeed: number, endSpeed: number, stage: StageId): Segment {
+  return { ...path(entry(center), exit(center), 1600, startSpeed, endSpeed), stage, gate }
 }
 
 const centers: number[] = []
@@ -61,7 +61,7 @@ for (const gate of GATES) {
   centers.push(forwardAnchor(centers[centers.length - 1] ?? CYCLE_START, gate.angle))
 }
 const [g1, g2, g3, g4, g5] = centers
-const hero = forwardAnchor(exit(g4), STAGES.delivery.camera.azimuth)
+const hero = forwardAnchor(exit(g4), HERO_AZIMUTH)
 const heroStart = hero - 2
 const heroEnd = hero + 6
 const heroDuration = 7000
@@ -75,11 +75,11 @@ export const ROUTE: readonly Segment[] = [
   travel(exit(g2), entry(g3), 4500, 8, 8, 'implementation'),
   crossing(GATES[2], g3, 8, 8, 'refinement'),
   travel(exit(g3), entry(g4), 4500, 8, 8, 'refinement'),
-  crossing(GATES[3], g4, 8, 8, 'delivery', 'to-hero'),
-  { ...travel(exit(g4), heroStart, 1100, 8, heroSpeed, undefined, 'hero'), profile: 'decelerate' },
-  travel(heroStart, heroEnd, heroDuration, heroSpeed, heroSpeed, 'delivery', 'hero'),
-  travel(heroEnd, entry(g5), 4000, heroSpeed, 12, undefined, 'hero'),
-  crossing(GATES[4], g5, 12, 10, 'concept', 'from-hero'),
+  crossing(GATES[3], g4, 8, 8, 'delivery'),
+  { ...travel(exit(g4), heroStart, 1100, 8, heroSpeed), profile: 'decelerate' },
+  travel(heroStart, heroEnd, heroDuration, heroSpeed, heroSpeed, 'delivery'),
+  travel(heroEnd, entry(g5), 4000, heroSpeed, 12),
+  crossing(GATES[4], g5, 12, 10, 'concept'),
 ]
 
 export function forwardAnchor(angle: number, anchor: number) {

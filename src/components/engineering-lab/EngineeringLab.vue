@@ -10,6 +10,8 @@
     <div class="lab-viewport" :class="{ 'is-ready': status === 'ready' }" aria-hidden="true">
       <div v-if="status !== 'ready'" class="lab-poster" :data-preview-stage="currentStage" aria-hidden="true">
         <div class="lab-stone"></div>
+        <img v-if="status === 'fallback'" :src="posters[`./assets/posters/${currentStage}.webp`]"
+          alt="" loading="lazy" decoding="async" />
       </div>
       <div ref="canvasHost" class="lab-canvas"></div>
       <div class="lab-insurance"></div>
@@ -64,6 +66,10 @@ import type { LabSceneController } from './LabSceneController'
 import { STAGE_IDS, type StageId } from './stages'
 import { adjacentStage, type PlaybackIntent } from './ExhibitionPlayer'
 
+const posters = import.meta.glob<string>('./assets/posters/*.webp', {
+  eager: true, query: '?url', import: 'default',
+})
+
 const { t } = useI18n({
   useScope: 'local',
   messages: {
@@ -76,7 +82,7 @@ const { t } = useI18n({
       resume: 'Resume',
       previous: 'Previous stage',
       next: 'Next stage',
-      fallback: 'Showing a simplified static preview.',
+      fallback: 'Showing a static preview.',
       stage: {
         concept: { name: 'Concept', first: 'Everything begins', second: 'with an idea.' },
         architecture: { name: 'Architecture', first: 'Give the idea', second: 'a structure.' },
@@ -94,7 +100,7 @@ const { t } = useI18n({
       resume: 'Продолжить',
       previous: 'Предыдущий этап',
       next: 'Следующий этап',
-      fallback: 'Показано упрощённое статичное изображение.',
+      fallback: 'Показано статичное изображение.',
       stage: {
         concept: { name: 'Концепция', first: 'Всё начинается', second: 'с идеи.' },
         architecture: { name: 'Архитектура', first: 'Придайте идее', second: 'структуру.' },
@@ -219,7 +225,7 @@ onBeforeUnmount(() => {
 
 <style scoped lang="scss">
 .lab {
-  --lab-graphite: #121210;
+  --lab-graphite: #100f10;
   --lab-ivory: #f0eee7;
   --lab-sand: #211d19;
   --lab-accent: #f58a53;
@@ -296,6 +302,14 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   background: radial-gradient(ellipse at 50% 88%, var(--lab-sand), var(--lab-graphite) 70%);
+
+  img {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
 }
 
 .lab-stone {

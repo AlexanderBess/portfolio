@@ -5,7 +5,7 @@ import {
   HemisphereLight,
   MathUtils,
   Mesh,
-  MeshStandardMaterial,
+  NeutralToneMapping,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
@@ -17,9 +17,9 @@ import { STAGES, type StageId } from './stages'
 import { TransitionDirector } from './TransitionDirector'
 import { adjacentStage, ExhibitionPlayer, type PlaybackIntent } from './ExhibitionPlayer'
 import { BasaltGates } from './BasaltGates'
+import { finishBasalt, makeVolcanicSand } from './labMaterials'
 
-const GRAPHITE = '#121210'
-const SAND = '#211d19'
+const GRAPHITE = '#100f10'
 const SCAN_DURATION = 3000
 
 interface SceneEvents {
@@ -39,12 +39,9 @@ export class LabSceneController {
   private readonly basalt = new BasaltGates()
   private readonly director = new TransitionDirector(this.basalt)
   private readonly player = new ExhibitionPlayer()
-  private readonly ground = new Mesh(new PlaneGeometry(240, 240), new MeshStandardMaterial({
-    color: SAND,
-    roughness: 1,
-  }))
-  private readonly key = new DirectionalLight('#fff8ee', 2.2)
-  private readonly rim = new DirectionalLight(BURNT_ORANGE, 2.6)
+  private readonly ground = new Mesh(new PlaneGeometry(240, 240), makeVolcanicSand())
+  private readonly key = new DirectionalLight('#ffecd8')
+  private readonly rim = new DirectionalLight(BURNT_ORANGE)
   private readonly mobile = window.matchMedia('(max-width: 760px), (hover: none) and (pointer: coarse)')
   private readonly motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   private resizeObserver?: ResizeObserver
@@ -93,11 +90,11 @@ export class LabSceneController {
 
   private initialize() {
     this.scene.background = new Color(GRAPHITE)
-    this.scene.fog = new FogExp2(GRAPHITE, 0.044)
+    this.scene.fog = new FogExp2(GRAPHITE, .084)
     this.ground.rotation.x = -Math.PI / 2
     this.ground.receiveShadow = true
 
-    this.key.position.set(-3.8, 6, 4)
+    this.key.position.set(-4.6, 7.8, 4.2)
     this.key.castShadow = true
     const { shadow } = this.key
     shadow.mapSize.set(1024, 1024)
@@ -106,12 +103,14 @@ export class LabSceneController {
     shadow.camera.top = 3
     shadow.camera.bottom = -3
     shadow.camera.far = 15
-    shadow.normalBias = 0.018
+    shadow.normalBias = .006
+    shadow.radius = 5
 
-    this.rim.position.set(3, 3.8, -3)
-    const fill = new HemisphereLight('#efede6', '#514238', 1.15)
+    this.rim.position.set(3.7, 4.1, -3.8)
+    const fill = new HemisphereLight('#c8c5d0', '#5b5350', .88)
     this.scene.add(this.basalt.root, this.ground, this.key, this.rim, fill)
     this.renderer.localClippingEnabled = true
+    this.renderer.toneMapping = NeutralToneMapping
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.autoUpdate = false
     if (this.motion.matches) this.director.freezeForStatic(this.camera, true)
@@ -140,6 +139,7 @@ export class LabSceneController {
       this.models = models
       this.sculpture = makeSculpture(models)
       this.scene.add(this.sculpture.root)
+      finishBasalt(models.basaltModel)
       this.basalt.root.add(models.basaltModel)
       this.applyStage(this.director.currentStage)
       this.requestFrame()

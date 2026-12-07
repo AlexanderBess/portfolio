@@ -1,15 +1,13 @@
-import { MathUtils, PerspectiveCamera } from 'three'
+import { PerspectiveCamera } from 'three'
 import type { BasaltGates, Cover } from './BasaltGates'
 import {
   angleOffset, ENTRANCE_GATE, ENTRANCE_SPEED, entranceApproach, forwardAnchor, FREE_SPEED,
-  GATE_HALF_ARC, GATES, ROUTE, samplePath, type GateAnchor, type Path,
+  GATE_HALF_ARC, GATES, HERO_AZIMUTH, IDLE_AZIMUTH, ROUTE, samplePath, type GateAnchor, type Path,
 } from './spatialRoute'
-import { STAGES, type StageId } from './stages'
+import type { StageId } from './stages'
 
 const RESUME_MS = 360
 const COMMIT_LEAD_MS = 85
-const BASE_CAMERA = STAGES.concept.camera
-const HERO_CAMERA = STAGES.delivery.camera
 
 interface StageSwap {
   target: StageId
@@ -41,7 +39,7 @@ function resumedClock(time: number) {
 export class TransitionDirector {
   currentStage: StageId = 'concept'
   stageElapsed = 0
-  private angle = BASE_CAMERA.azimuth
+  private angle = IDLE_AZIMUTH
   private speed = 0
   private index?: number
   private lap = 0
@@ -164,7 +162,7 @@ export class TransitionDirector {
 
   positionCamera(camera: PerspectiveCamera): Cover {
     if (this.staticSwap && !this.staticSwap.committed) this.placeStaticStage(this.staticSwap.target)
-    this.fit(camera, this.angle)
+    this.basalt.fit(camera, this.angle)
     const entrance = this.entrance
     if (entrance?.phase === 'source' && entrance.rendered) this.alignEntrance(camera, entrance)
     if (entrance?.phase === 'aligned') {
@@ -196,7 +194,7 @@ export class TransitionDirector {
     this.probe.near = camera.near
     this.probe.far = camera.far
     this.probe.updateProjectionMatrix()
-    this.fit(this.probe, center + offset)
+    this.basalt.fit(this.probe, center + offset)
     if (!this.basalt.fullCover(camera, entrance.gate) || !this.basalt.fullCover(this.probe, ENTRANCE_GATE)) {
       entrance.finishThrough = entrance.center + GATE_HALF_ARC
       entrance.gate = ENTRANCE_GATE
@@ -210,7 +208,7 @@ export class TransitionDirector {
     entrance.phase = 'aligned'
     entrance.rendered = false
     this.angle = center + offset
-    this.fit(camera, this.angle)
+    this.basalt.fit(camera, this.angle)
   }
 
   private startEntranceExit(entrance: Entrance) {
@@ -252,7 +250,7 @@ export class TransitionDirector {
     if (reduced || this.wiping || left < right || (this.staticSwap && !this.staticSwap.committed)) {
       if (this.index === undefined && !this.entrance) {
         // Preserve Adaptive Entrance eligibility before the visitor has started.
-        this.angle = reduced ? samplePath(ROUTE[0], ROUTE[0].duration / 2).angle : BASE_CAMERA.azimuth
+        this.angle = reduced ? samplePath(ROUTE[0], ROUTE[0].duration / 2).angle : IDLE_AZIMUTH
       } else {
         this.placeStaticStage(this.currentStage)
       }
@@ -281,7 +279,7 @@ export class TransitionDirector {
     // The living shot travels at a constant rate. Static Delivery parks at 30°
     // and resumes from that same point in the shot.
     this.elapsed = stage === 'delivery'
-      ? (forwardAnchor(segment.from, HERO_CAMERA.azimuth) - segment.from) / segment.startSpeed
+      ? (forwardAnchor(segment.from, HERO_AZIMUTH) - segment.from) / segment.startSpeed
       : segment.duration / 2
     const angle = samplePath(segment, this.elapsed).angle
     this.angle = angle + 360 * Math.floor((this.angle - angle + 180) / 360)
@@ -290,23 +288,5 @@ export class TransitionDirector {
     this.crossing = undefined
     this.speed = 0
     this.ramp = 0
-  }
-
-  private fit(camera: PerspectiveCamera, azimuth: number) {
-    const segment = this.index === undefined ? undefined : ROUTE[this.index]
-    let hero = 0
-    if (segment?.camera === 'to-hero') {
-      hero = MathUtils.smootherstep(azimuth - this.lap, segment.from, segment.to)
-    } else if (segment?.camera === 'from-hero') {
-      hero = 1 - MathUtils.smootherstep(azimuth - this.lap, segment.from, segment.to)
-    } else if (segment?.camera === 'hero') {
-      hero = 1
-    }
-    this.basalt.fit(camera, {
-      azimuth,
-      elevation: MathUtils.lerp(BASE_CAMERA.elevation, HERO_CAMERA.elevation, hero),
-      fov: MathUtils.lerp(BASE_CAMERA.fov, HERO_CAMERA.fov, hero),
-      framing: MathUtils.lerp(BASE_CAMERA.framing, HERO_CAMERA.framing, hero),
-    })
   }
 }

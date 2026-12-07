@@ -2,41 +2,26 @@ export const STAGE_IDS = ['concept', 'architecture', 'implementation', 'refineme
 
 export type StageId = typeof STAGE_IDS[number]
 
-export interface CameraPreset {
-  azimuth: number
-  elevation: number
-  fov: number
-  framing: number
-}
-
-const ORBIT_CAMERA: CameraPreset = { azimuth: 28, elevation: 9.5, fov: 33, framing: .88 }
-
 interface StagePreset {
   debris: number
   key: number
   rim: number
-  camera: CameraPreset
 }
 
 export const STAGES = {
   concept: {
-    debris: 0, key: 2.2, rim: 2.6,
-    camera: ORBIT_CAMERA,
+    debris: 0, key: 2.9, rim: 1.3,
   },
   architecture: {
-    debris: 0, key: 2.2, rim: 2.6,
-    camera: ORBIT_CAMERA,
+    debris: 0, key: 2.5, rim: 1.15,
   },
   implementation: {
-    debris: 16, key: 2.3, rim: 2.7,
-    camera: ORBIT_CAMERA,
+    debris: 16, key: 3.0, rim: 1.5,
   },
   refinement: {
-    debris: 50, key: 2.5, rim: 2.5,
-    camera: ORBIT_CAMERA,
+    debris: 50, key: 3.25, rim: 1.35,
   },
   delivery: {
-    debris: 0, key: 2.6, rim: 2.3,
-    camera: { azimuth: 30, elevation: 4.5, fov: 37, framing: .91 },
+    debris: 0, key: 3.55, rim: 1.5,
   },
 } as const satisfies Record<StageId, StagePreset>
