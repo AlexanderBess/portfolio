@@ -15,3 +15,34 @@ prepare nested carving stages and mark surface regions. LAB-02.5 simplified
 export copies and packaged them with neutral PBR materials. LAB-03 uses the
 exported GLBs byte-for-byte and displays Delivery geometry with an animated
 clipping plane and tinted Concept block in Architecture.
+
+LAB-04.3 surface sources (CC0)
+
+MR-01 Primordial Marble — Marble Rock 01 by Amal Kumar, Poly Haven
+https://polyhaven.com/a/marble_rock_01
+Source maps: marble_rock_01_diff_2k.jpg, marble_rock_01_nor_gl_2k.exr,
+marble_rock_01_rough_2k.exr.
+
+MR-02 Fine Marble — Marble 012, ambientCG
+https://ambientcg.com/view?id=Marble012
+Source maps: Marble012_2K-JPG_Color.jpg, Marble012_2K-JPG_NormalGL.jpg,
+Marble012_2K-JPG_Roughness.jpg.
+
+BS-01 Primordial Basalt — Dark Rock by Amal Kumar, Poly Haven
+https://polyhaven.com/a/dark_rock
+Source maps: dark_rock_diff_1k.jpg, dark_rock_nor_gl_1k.exr,
+dark_rock_rough_1k.exr.
+
+VS-01 Volcanic Sands — Aerial Beach 01 by Rob Tuytel, Poly Haven
+https://polyhaven.com/a/aerial_beach_01
+Source maps: aerial_beach_01_diff_1k.jpg, aerial_beach_01_nor_gl_1k.exr,
+aerial_beach_01_rough_1k.jpg.
+
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+The supplied originals remain under docs/design/engineering-lab/assets/materials.
+Runtime derivatives use sRGB WebP color and lossless linear PNG surface maps.
+Blender decoded the EXRs offline as Non-Color data. Area-filtered normals were
+renormalized, with OpenGL normal XY packed into RG and roughness into B.
+Solar tint comes from Marble 012's color, and Aerial Beach 01 is darkened to
+charcoal in the sand shader.

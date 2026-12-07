@@ -8,12 +8,12 @@
       </div>
     </header>
     <div class="lab-viewport" :class="{ 'is-ready': status === 'ready' }" aria-hidden="true">
-      <div v-if="status !== 'ready'" class="lab-poster" :data-preview-stage="currentStage" aria-hidden="true">
+      <div ref="canvasHost" class="lab-canvas"></div>
+      <div class="lab-poster" :data-preview-stage="posterStage" aria-hidden="true">
         <div class="lab-stone"></div>
-        <img v-if="status === 'fallback'" :src="posters[`./assets/posters/${currentStage}.webp`]"
+        <img :src="posters[`./assets/posters/${posterStage}.webp`]"
           alt="" loading="lazy" decoding="async" />
       </div>
-      <div ref="canvasHost" class="lab-canvas"></div>
       <div class="lab-insurance"></div>
     </div>
     <div class="lab-narrative">
@@ -37,10 +37,10 @@
     <p class="sr-only" role="status">{{ status === 'fallback' ? t('fallback') : '' }}</p>
     <div ref="controls" class="lab-controls" :class="{ 'is-playback': !staticNavigation && intent !== 'awaiting-start' }">
       <template v-if="staticNavigation">
-        <button type="button" :disabled="status === 'pending'" :aria-disabled="busy" @click="stepStage(-1)">
+        <button type="button" :disabled="status !== 'fallback' && !playbackReady" :aria-disabled="busy" @click="stepStage(-1)">
           {{ t('previous') }}
         </button>
-        <button type="button" :disabled="status === 'pending'" :aria-disabled="busy" @click="stepStage(1)">
+        <button type="button" :disabled="status !== 'fallback' && !playbackReady" :aria-disabled="busy" @click="stepStage(1)">
           {{ t('next') }}
         </button>
       </template>
@@ -49,7 +49,7 @@
         type="button"
         :class="{ 'lab-begin': intent === 'awaiting-start' }"
         :data-action="intent === 'playing' ? 'pause' : 'play'"
-        :disabled="status !== 'ready'"
+        :disabled="status !== 'ready' || !playbackReady"
         @click="setPlaying"
       >
         {{ t(intent === 'awaiting-start' ? 'begin' : intent === 'playing' ? 'pause' : 'resume') }}
@@ -76,7 +76,7 @@ const { t } = useI18n({
     en: {
       title: 'The Art of Building',
       label: 'Form from Chaos',
-      attribution: 'Scan credits and license',
+      attribution: 'Asset credits and licenses',
       begin: 'Begin the experience',
       pause: 'Pause',
       resume: 'Resume',
@@ -94,7 +94,7 @@ const { t } = useI18n({
     ru: {
       title: 'Искусство созидания',
       label: 'Форма из хаоса',
-      attribution: 'Авторы скана и лицензия',
+      attribution: 'Источники и лицензии',
       begin: 'Начать',
       pause: 'Пауза',
       resume: 'Продолжить',
@@ -116,15 +116,19 @@ const lab = ref<HTMLElement | null>(null)
 const controls = ref<HTMLDivElement | null>(null)
 const canvasHost = ref<HTMLDivElement | null>(null)
 const status = ref<'pending' | 'ready' | 'fallback'>('pending')
+const playbackReady = ref(false)
 const currentStage = ref<StageId>('concept')
 const busy = ref(false)
 const intent = ref<PlaybackIntent>('awaiting-start')
 const reduced = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 const staticNavigation = computed(() => reduced.value || status.value === 'fallback')
+const posterStage = computed(() => status.value === 'fallback' ? currentStage.value : 'concept')
 let scene: LabSceneController | undefined
-let sceneModule: typeof import('./LabSceneController') | undefined
-let observer: IntersectionObserver | undefined
+let sceneModule: Promise<typeof import('./LabSceneController')> | undefined
+let viewportObserver: IntersectionObserver | undefined
+let preloadObserver: IntersectionObserver | undefined
 let inViewport = false
+let nearby = false
 let loading = false
 let initializationFailed = false
 let unmounted = false
@@ -165,22 +169,25 @@ function setCover(left: number, right: number, insurance: boolean) {
 
 async function updateVisibility() {
   const active = inViewport && !document.hidden
+  const canPrepare = (nearby || inViewport) && !document.hidden
   if (scene) {
+    scene.setNearby(canPrepare)
     scene.setActive(active)
     return
   }
-  if (!active || loading || initializationFailed || unmounted) return
+  if (!canPrepare || loading || initializationFailed || unmounted) return
 
   loading = true
   try {
-    sceneModule ??= await import('./LabSceneController')
-    if (unmounted || !inViewport || document.hidden || !canvasHost.value) return
+    const { LabSceneController } = await (sceneModule ??= import('./LabSceneController'))
+    if (unmounted || (!nearby && !inViewport) || document.hidden || !canvasHost.value) return
 
-    scene = sceneModule.LabSceneController.create(canvasHost.value, {
+    scene = LabSceneController.create(canvasHost.value, {
       playback: (nextIntent, nextReduced) => {
         intent.value = nextIntent
         reduced.value = nextReduced
       },
+      playbackReady: (ready) => { playbackReady.value = ready },
       status: (nextStatus) => { status.value = nextStatus },
       commit: (stage, acknowledge) => {
         currentStage.value = stage
@@ -189,7 +196,8 @@ async function updateVisibility() {
       cover: setCover,
       settled: () => { busy.value = false },
     })
-    scene.setActive(true)
+    scene.setNearby(true)
+    scene.setActive(inViewport)
   } catch {
     if (!unmounted) {
       initializationFailed = true
@@ -206,18 +214,25 @@ onMounted(() => {
     return
   }
 
-  observer = new IntersectionObserver(([entry]) => {
+  viewportObserver = new IntersectionObserver(([entry]) => {
     if (unmounted) return
     inViewport = entry.isIntersecting
     void updateVisibility()
   })
-  observer.observe(lab.value)
+  preloadObserver = new IntersectionObserver(([entry]) => {
+    if (unmounted) return
+    nearby = entry.isIntersecting
+    void updateVisibility()
+  }, { rootMargin: '600px 0px' })
+  viewportObserver.observe(lab.value)
+  preloadObserver.observe(lab.value)
   document.addEventListener('visibilitychange', updateVisibility)
 })
 
 onBeforeUnmount(() => {
   unmounted = true
-  observer?.disconnect()
+  viewportObserver?.disconnect()
+  preloadObserver?.disconnect()
   document.removeEventListener('visibilitychange', updateVisibility)
   scene?.dispose()
 })
@@ -310,6 +325,15 @@ onBeforeUnmount(() => {
     block-size: 100%;
     object-fit: cover;
   }
+}
+
+.is-ready .lab-poster {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-ready .lab-poster { transition: none; }
 }
 
 .lab-stone {

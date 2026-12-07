@@ -1,4 +1,5 @@
 import { Mesh, MeshStandardMaterial, type Group } from 'three'
+import type { LabSurface, LabTextures } from './labTextures'
 
 type MarbleFinish = 'raw' | 'rough' | 'fine' | 'satin'
 type Finish = MarbleFinish | 'basalt' | 'sand'
@@ -12,37 +13,54 @@ const regions: Readonly<Partial<Record<string, MarbleFinish>>> = {
 }
 
 const ivory: Record<MarbleFinish, string> = {
-  raw: '#c7c1b2', rough: '#d6cebf', fine: '#e3dccf', satin: '#eee6d8',
+  raw: '#ded8cc', rough: '#e1dace', fine: '#e8e1d5', satin: '#eee8dc',
 }
 
-// Samples are expressed in scene units. All surfaces share the same derivative
-// bump path, so highlights change without moving vertices or affecting shadows.
-const surfaceFunctions = /* glsl */ `
+const projection = /* glsl */ `
 varying vec3 vLabPosition;
+varying vec3 vLabNormal;
+uniform sampler2D labColorMap;
+uniform sampler2D labSurfaceMap;
 
-vec4 labHash(vec4 p) {
-  p = fract(p * .1031);
-  p *= p + 33.33;
-  return fract(p * (p + p));
+struct LabSample {
+  vec3 color;
+  vec3 gradient;
+  float roughness;
+};
+
+// RG is signed OpenGL normal XY. B holds linear roughness. Reconstruct
+// positive Z after filtering, then convert the normal to a height slope.
+vec2 labSurfaceSlope(vec3 packedSurface) {
+  vec2 xy = (packedSurface.rg * 255.0 - 128.0) / 127.0;
+  return -xy * inversesqrt(max(1.0 - dot(xy, xy), .16));
 }
 
-float labNoise(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  vec4 cells = dot(i, vec3(1.0, 57.0, 113.0)) + vec4(0.0, 1.0, 57.0, 58.0);
-  vec4 corners = mix(labHash(cells), labHash(cells + 113.0), f.z);
-  vec2 rows = mix(corners.xz, corners.yw, f.x);
-  return mix(rows.x, rows.y, f.y);
+float labLuminance(vec3 color) {
+  return dot(color, vec3(.2126, .7152, .0722));
 }
 
-float labDetailVisibility(float footprint) {
-  return 1.0 - smoothstep(.35, .95, footprint);
+LabSample labPlanar(sampler2D albedo, sampler2D surface, vec2 uv, vec2 dx, vec2 dy) {
+  vec3 data = textureGrad(surface, uv, dx, dy).rgb;
+  return LabSample(textureGrad(albedo, uv, dx, dy).rgb, vec3(labSurfaceSlope(data), 0.0), data.b);
 }
 
-// Fade the slope after differentiating the height to avoid nested derivatives.
-vec2 labSlope(float height, float visibility) {
-  return vec2(dFdx(height), dFdy(height)) * visibility;
+LabSample labTriplanar(sampler2D albedo, sampler2D surface, vec3 p, vec3 weights) {
+  // Skip projections that have faded out. Explicit gradients keep mip selection
+  // valid when adjacent pixels use different axes.
+  vec3 dx = dFdx(p);
+  vec3 dy = dFdy(p);
+  LabSample empty = LabSample(vec3(0.0), vec3(0.0), 0.0);
+  LabSample x = empty;
+  LabSample y = empty;
+  LabSample z = empty;
+  if (weights.x > 0.0) x = labPlanar(albedo, surface, p.yz, dx.yz, dy.yz);
+  if (weights.y > 0.0) y = labPlanar(albedo, surface, p.zx, dx.zx, dy.zx);
+  if (weights.z > 0.0) z = labPlanar(albedo, surface, p.xy, dx.xy, dy.xy);
+  return LabSample(
+    x.color * weights.x + y.color * weights.y + z.color * weights.z,
+    x.gradient.zxy * weights.x + y.gradient.yzx * weights.y + z.gradient * weights.z,
+    dot(vec3(x.roughness, y.roughness, z.roughness), weights)
+  );
 }
 
 vec3 labBump(vec3 normal, vec2 slope, float faceDirection) {
@@ -56,164 +74,167 @@ vec3 labBump(vec3 normal, vec2 slope, float faceDirection) {
 }
 `
 
-const marbleBody = /* glsl */ `
-vec3 stone = vLabPosition;
-float footprint = max(length(dFdx(stone)), length(dFdy(stone)));
-float body = labNoise(stone * vec3(4.1, 3.1, 1.9));
-float mineralHeight = labNoise(stone * 19.0 + body * .8);
-float mineralDetail = labDetailVisibility(footprint * 19.0);
-float mineral = mix(.5, mineralHeight, mineralDetail);
-vec3 strata = vec3(stone.x + .64 * stone.z, stone.y, stone.z - .37 * stone.x);
-float cloud = labNoise(strata * vec3(3.5, 4.2, 11.0) + body * 1.4);
-diffuseColor.rgb *= mix(vec3(.78, .75, .72), vec3(1.03, 1.015, .99), .66 * body + .34 * cloud);
-`
-
-const finishes: Record<Finish, string> = {
-  raw: /* glsl */ `
-    float bed = labNoise(strata * vec3(13.0, 14.0, 8.0) + cloud * 1.8);
-    float cleavage = smoothstep(.26, .65, bed + .12 * body);
-    float detail = labDetailVisibility(footprint * 17.0);
-    float crystal = smoothstep(.34, .74, mineralHeight);
-    vec2 labGradient = labSlope(.0019 * cleavage, detail) + labSlope(.00055 * crystal, mineralDetail);
-    float labRoughness = .88 + mineral * .10;
-    diffuseColor.rgb *= .89 + .16 * cloud + detail * (.11 * cleavage + .042 * (crystal - .5));
-  `,
-  rough: /* glsl */ `
-    // Stagger and vary the depth of blows along the worked surface.
-    vec3 struck = stone * vec3(31.0, 28.0, 37.0);
-    struck.x += .57 * sin(.41 * struck.z + body * 5.0) + body * 1.7;
-    float strike = labNoise(struck);
-    float bruise = smoothstep(.24, .64, strike);
-    float point = 1.0 - smoothstep(.12, .39, strike);
-    float detail = labDetailVisibility(footprint * 37.0);
-    float worked = .25 + .75 * smoothstep(.33, .67, cloud);
-    vec2 labGradient = labSlope(.0014 * bruise - .0029 * point, detail * worked) + labSlope(.0008 * mineralHeight, mineralDetail);
-    float labRoughness = .72 + .15 * mineral;
-    diffuseColor.rgb *= .99 + detail * worked * (.05 * (bruise - .5) - .075 * point);
-  `,
-  fine: /* glsl */ `
-    // Long, shallow cuts follow a diagonal tool pass in the registered stone.
-    vec3 cut = vec3(stone.x + .43 * stone.z, stone.y - .31 * stone.z, stone.z);
-    float passes = labNoise(cut * vec3(81.0, 64.0, 13.0) + .8 * body);
-    float detail = labDetailVisibility(footprint * 81.0);
-    vec2 labGradient = labSlope(.0011 * passes, detail) + labSlope(.0010 * mineralHeight, mineralDetail);
-    float labRoughness = .60 + .13 * cloud + .10 * (passes - .5) * detail;
-    diffuseColor.rgb *= 1.0 + .09 * (passes - .5) * detail;
-  `,
-  satin: /* glsl */ `
-    vec2 labGradient = labSlope(.0006 * mineralHeight, mineralDetail);
-    float labRoughness = .41 + .12 * cloud;
-    diffuseColor.rgb += vec3(.035, .025, .013) * smoothstep(.29, .75, cloud);
-  `,
-  basalt: /* glsl */ `
-    vec3 rock = vLabPosition;
-    float footprint = max(length(dFdx(rock)), length(dFdy(rock)));
-    float cooled = labNoise(rock * vec3(7.0, 6.0, 3.0));
-    float pores = labNoise(rock * 34.0 + cooled * 1.8);
-    float grain = smoothstep(.15, .47, pores);
-    float detail = labDetailVisibility(footprint * 34.0);
-    diffuseColor.rgb *= .16 + .14 * cooled - .026 * (1.0 - grain) * detail;
-    vec2 labGradient = labSlope(.0032 * cooled, 1.0) + labSlope(.0010 * grain, detail);
-    float labRoughness = .95 + .045 * cooled;
-  `,
-  sand: /* glsl */ `
-    // The plane's local XY is the ground plane. The ripples vary in spacing
-    // and peter out between wind lanes. Fine grains fade below a pixel.
-    vec2 ground = vLabPosition.xy;
-    float footprint = max(length(dFdx(ground)), length(dFdy(ground)));
-    float drift = labNoise(vec3(ground * .62, 2.4));
-    float lane = .55 * ground.x + ground.y;
-    float rippleFade = labDetailVisibility(fwidth(lane) * 4.1);
-    float ripple = sin(25.7 * lane + 1.7 * sin(2.0 * ground.x) + 3.0 * drift) * smoothstep(.2, .68, drift);
-    float grain = labNoise(vec3(ground * 97.0, 4.1));
-    float detail = labDetailVisibility(footprint * 97.0);
-    float contact = smoothstep(.40, 1.12, length(ground * vec2(1.0, 1.45)));
-    float pool = exp(-.105 * dot(ground, ground));
-    diffuseColor.rgb *= mix(.21, 1.0, pool) * mix(.49, 1.0, contact);
-    diffuseColor.rgb *= .83 + .27 * drift + .17 * (grain - .5) * detail + .11 * ripple * rippleFade;
-    vec2 labGradient = labSlope(.0019 * ripple, rippleFade) + labSlope(.0014 * grain, detail);
-    float labRoughness = .96 + .06 * (grain - .5) * detail;
-  `,
+// A localized tool pass on the worked regions. The stone grain comes from the
+// maps. Only the tool marks use a height function, evaluated in marble_local.
+const toolMarks = /* glsl */ `
+vec4 labHash(vec4 p) {
+  p = fract(p * .1031);
+  p *= p + 33.33;
+  return fract(p * (p + p));
 }
 
-const solarVeins = /* glsl */ `
-float labSeam(float distanceToSeam, float width, float pixelWidth) {
-  float edge = max(pixelWidth * .65, .0005);
-  return (1.0 - smoothstep(width, width + edge, abs(distanceToSeam))) * width / (width + edge);
+float labToolNoise(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 cells = dot(i, vec3(1.0, 57.0, 113.0)) + vec4(0.0, 1.0, 57.0, 58.0);
+  vec4 corners = mix(labHash(cells), labHash(cells + 113.0), f.z);
+  vec2 rows = mix(corners.xz, corners.yw, f.x);
+  return mix(rows.x, rows.y, f.y);
+}
+
+vec2 labCarving(vec3 p, float stoneValue, float strength) {
+  vec3 cut = vec3(p.x + .43 * p.z, p.y - .31 * p.z, p.z) * vec3(58.0, 29.0, 9.0);
+  cut.x += .55 * sin(.58 * cut.z);
+  float mark = smoothstep(.18, .45, labToolNoise(cut));
+  float footprint = max(length(dFdx(cut)), length(dFdy(cut)));
+  float visibility = 1.0 - smoothstep(.35, .95, footprint);
+  return vec2(dFdx(mark), dFdy(mark)) * visibility * smoothstep(.09, .32, stoneValue) * strength;
 }
 `
 
-function solarColor(strength: number) {
+const triplanarWeights = /* glsl */ `
+  vec3 weights = abs(normalize(vLabNormal));
+  weights *= weights;
+  weights *= weights;
+  weights *= smoothstep(vec3(.002), vec3(.025), weights);
+  weights /= weights.x + weights.y + weights.z;
+`
+
+const sandSurface = /* glsl */ `
+  vec2 groundUV = vLabPosition.xy * .36;
+  LabSample sampleData = labPlanar(labColorMap, labSurfaceMap, groundUV, dFdx(groundUV), dFdy(groundUV));
+  float tone = labLuminance(sampleData.color);
+  float contact = smoothstep(.40, 1.12, length(vLabPosition.xy * vec2(1.0, 1.45)));
+  float pool = exp(-.105 * dot(vLabPosition.xy, vLabPosition.xy));
+  diffuseColor.rgb *= (.48 + 1.90 * tone) * mix(.21, 1.0, pool) * mix(.49, 1.0, contact);
+  float labRoughness = .81 + .24 * sampleData.roughness;
+  vec3 labGradient = sampleData.gradient * .46;
+`
+
+const basaltSurface = /* glsl */ `
+  ${triplanarWeights}
+  LabSample sampleData = labTriplanar(labColorMap, labSurfaceMap, vLabPosition * .64, weights);
+  diffuseColor.rgb *= .12 + 5.3 * labLuminance(sampleData.color);
+  float labRoughness = .79 + .19 * sampleData.roughness;
+  vec3 labGradient = sampleData.gradient * .47;
+`
+
+function marbleSurface(finish: MarbleFinish, polish: number, solar: SolarMarble) {
+  const raw = polish < 1 ? /* glsl */ `
+    LabSample raw = labTriplanar(labColorMap, labSurfaceMap, stone * vec3(.52, .52, .32), weights);
+    float rawValue = labLuminance(raw.color);
+    vec3 rawColor = .53 + 1.37 * raw.color;
+    vec3 rawGradient = raw.gradient * ${finish === 'raw' ? '.55' : '.38'};
+    float rawRoughness = .25 + .69 * raw.roughness;
+  ` : ''
+  const fine = polish > 0 ? /* glsl */ `
+    LabSample fine = labTriplanar(${polish < 1 ? 'labFineColor, labFineSurface' : 'labColorMap, labSurfaceMap'}, stone * .48 + vec3(.11, .38, .20), weights);
+    vec3 fineColor = mix(vec3(.74), fine.color * 2.0, .66);
+    vec3 fineGradient = fine.gradient * .24;
+    float fineRoughness = .43 + .60 * fine.roughness;
+  ` : ''
+  const layers = polish === 0 ? 'raw' : polish === 1 ? 'fine' : undefined
+  const factor = polish.toFixed(2)
+  const blend = (attribute: string) => layers ? layers + attribute : `mix(raw${attribute}, fine${attribute}, ${factor})`
+  const solarTint = polish > 0 && solar !== 'none' ? /* glsl */ `
+    // Traces follow darker minerals already present in Marble 012.
+    float inclusion = 1.0 - smoothstep(.25, .43, labLuminance(fine.color));
+    color = mix(color, color * vec3(1.18, .89, .62), inclusion * ${solar === 'subtle' ? '.12' : '.37'});
+  ` : ''
   return /* glsl */ `
-    // Fold the mineral beds in the same volume as the host rock. Each bed
-    // splits and reconnects as the displacement crosses its parent seam.
-    float fold = labNoise(strata * vec3(2.7, 3.2, 3.1) + vec3(4.0, 9.0, 2.0));
-    float sheet = dot(stone, vec3(.50, -.43, -.61)) + .26 * fold + .045 * cloud;
-    float pixel = fwidth(sheet);
-    float mainBed = sheet + .36;
-    float primary = min(abs(mainBed), abs(sheet - .10));
-    float width = mix(.0024, .012, smoothstep(.26, .78, cloud));
-    float seam = labSeam(primary, width, pixel) * smoothstep(.15, .62, fold);
-    float fork = mainBed + .094 * (fold - .44) * smoothstep(.18, .69, body);
-    float branches = labSeam(fork, width * .47, fwidth(fork)) * smoothstep(.21, .67, cloud);
-    branches = max(branches, labSeam(sheet + .77 + .06 * body, width * .42, pixel) * smoothstep(.27, .67, fold));
-    float halo = labSeam(primary + .012 * (cloud - .5), width + .025, pixel) * .28 * smoothstep(.21, .73, body);
-    vec3 copper = vec3(.38, .135, .060);
-    vec3 amber = vec3(.68, .36, .12);
-    vec3 gold = vec3(.79, .56, .26);
-    vec3 vein = mix(mix(copper, amber, fold), gold, smoothstep(.43, .86, mineral));
-    float deposit = max(seam, max(halo, branches * .71));
-    float labInclusion = ${strength} * deposit;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vein, labInclusion);
+    ${triplanarWeights}
+    vec3 stone = vLabPosition;
+    ${raw}
+    ${fine}
+    vec3 color = ${blend('Color')};
+    ${solarTint}
+    diffuseColor.rgb *= color;
+    float labRoughness = ${blend('Roughness')};
+    vec3 labGradient = ${blend('Gradient')};
   `
 }
 
-function applySurface(material: MeshStandardMaterial, finish: Finish, solar: SolarMarble = 'none') {
-  const marble = finish !== 'sand' && finish !== 'basalt'
-  const coordinates = finish === 'sand' ? 'position' : 'vec3(position.x, -position.z, position.y)'
-  const veins = solar === 'none' ? '' : solarColor(solar === 'subtle' ? .29 : .88)
+function applySurface(
+  material: MeshStandardMaterial,
+  finish: Finish,
+  primary: LabSurface,
+  fragment: string,
+  variant = '',
+  fine?: LabSurface,
+) {
+  const planar = finish === 'sand'
+  const coordinates = planar ? 'position' : 'vec3(position.x, -position.z, position.y)'
+  const normals = planar ? 'normal' : 'vec3(normal.x, -normal.z, normal.y)'
+  const worked = finish === 'rough' || finish === 'fine'
   material.metalness = 0
-  material.customProgramCacheKey = () => `lab-surface:${finish}:${solar}`
+  material.customProgramCacheKey = () => `lab-pbr:${finish}:${variant}`
   material.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLabPosition;')
-      // Capture before instance and model transforms. In particular, moving a
-      // fragment must carry the marks along with it.
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLabPosition = ${coordinates};`)
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + surfaceFunctions + (solar === 'none' ? '' : solarVeins))
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' +
-        (marble ? marbleBody : '') + finishes[finish] + veins)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = labRoughness;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = labBump(normal, labGradient, faceDirection);')
-    if (solar !== 'none') {
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = .30 * labInclusion;\nroughnessFactor -= .13 * labInclusion;')
+    shader.uniforms.labColorMap = { value: primary.color }
+    shader.uniforms.labSurfaceMap = { value: primary.surface }
+    if (fine) {
+      shader.uniforms.labFineColor = { value: fine.color }
+      shader.uniforms.labFineSurface = { value: fine.surface }
     }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLabPosition;\nvarying vec3 vLabNormal;')
+      // Read before model and instance transforms so the texture stays on the stone.
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLabPosition = ${coordinates};\nvLabNormal = ${normals};`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + projection +
+        (fine ? '\nuniform sampler2D labFineColor;\nuniform sampler2D labFineSurface;\n' : '') +
+        (worked ? toolMarks : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + fragment)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = labRoughness;')
+      .replace('#include <normal_fragment_maps>', /* glsl */ `
+        #include <normal_fragment_maps>
+        vec2 labSlope = vec2(dot(labGradient, dFdx(vLabPosition)), dot(labGradient, dFdy(vLabPosition)));
+        ${worked ? `labSlope += labCarving(vLabPosition, rawValue, ${finish === 'rough' ? '.0015' : '.00055'});` : ''}
+        normal = labBump(normal, labSlope, faceDirection);
+      `)
   }
 }
 
-export function finishMarble(model: Group, defaultFinish: 'raw' | 'satin', solar: SolarMarble = 'none') {
-  const materials = standardMaterials(model)
-  for (const material of materials) {
-    const region = regions[material.name.replace(/\.\d+$/, '')]
-    // Keep the original clay value differences on the Concept facets.
-    if (region) material.color.set(ivory[region])
-    applySurface(material, region ?? defaultFinish, solar)
-  }
-}
-
-export function finishBasalt(model: Group) {
+export function finishMarble(
+  model: Group,
+  textures: Pick<LabTextures, 'primordial'> & Partial<Pick<LabTextures, 'fine'>>,
+  defaultFinish: 'raw' | 'satin',
+  solar: SolarMarble = 'none',
+) {
   for (const material of standardMaterials(model)) {
-    // Keep the GLB's dark facet values and its opaque depth-writing surfaces.
-    applySurface(material, 'basalt')
+    const region = regions[material.name.replace(/\.\d+$/, '')]
+    const finish = region ?? defaultFinish
+    // Keep the original value differences on the Concept facets.
+    if (region) material.color.set(ivory[region])
+    const polish = finish === 'satin' ? (solar === 'subtle' ? .79 : 1)
+      : finish === 'fine' ? (solar === 'subtle' ? .62 : solar === 'full' ? .88 : 0)
+        : 0
+    const primary = polish === 1 ? textures.fine : textures.primordial
+    if (!primary || (polish > 0 && !textures.fine)) throw new Error('Fine Marble is unavailable')
+    const blend = polish > 0 && polish < 1 ? textures.fine : undefined
+    const tint = polish > 0 ? solar : 'none'
+    applySurface(material, finish, primary, marbleSurface(finish, polish, tint), `${polish}:${tint}`, blend)
   }
 }
 
-export function makeVolcanicSand() {
-  const material = new MeshStandardMaterial({ color: '#16191e', roughness: 1, toneMapped: false })
-  applySurface(material, 'sand')
-  return material
+export function finishBasalt(model: Group, textures: Pick<LabTextures, 'basalt'>) {
+  for (const material of standardMaterials(model)) {
+    applySurface(material, 'basalt', textures.basalt, basaltSurface)
+  }
+}
+
+export function finishVolcanicSand(material: MeshStandardMaterial, textures: Pick<LabTextures, 'sand'>) {
+  applySurface(material, 'sand', textures.sand, sandSurface)
 }
 
 function standardMaterials(model: Group) {

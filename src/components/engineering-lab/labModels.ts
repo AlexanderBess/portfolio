@@ -7,6 +7,15 @@ import fragments from './assets/marble-fragments.glb?url'
 import implementation from './assets/implementation.glb?url'
 import refinement from './assets/refinement.glb?url'
 
+const models = {
+  conceptModel: concept,
+  basaltModel: basalt,
+  deliveryModel: delivery,
+  implementationModel: implementation,
+  refinementModel: refinement,
+  fragmentModel: fragments,
+}
+
 function meshes(root: Object3D) {
   const result: Mesh[] = []
   root.traverse(object => {
@@ -30,23 +39,23 @@ export function disposeModels(roots: readonly Group[]) {
   for (const texture of textures) texture.dispose()
 }
 
-export async function loadLabModels(signal: AbortSignal) {
+export async function loadLabModels<Name extends keyof typeof models>(names: readonly Name[], signal: AbortSignal) {
   const loader = new GLTFLoader()
   const results = await Promise.allSettled(
-    [concept, implementation, refinement, delivery, fragments, basalt].map(async url => {
+    names.map(async name => {
+      const url = models[name]
       const response = await fetch(url, { signal })
       if (!response.ok) throw new Error(`Lab asset request failed (${response.status})`)
       const bytes = await response.arrayBuffer()
       signal.throwIfAborted()
       const { scene } = await loader.parseAsync(bytes, '')
-      return scene
+      return [name, scene] as const
     }),
   )
-  const roots = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
-  if (signal.aborted || roots.length !== results.length) {
-    disposeModels(roots)
+  const entries = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
+  if (signal.aborted || entries.length !== results.length) {
+    disposeModels(entries.map(([, scene]) => scene))
     throw signal.reason ?? new Error('Unable to load the Engineering Lab models')
   }
-  const [conceptModel, implementationModel, refinementModel, deliveryModel, fragmentModel, basaltModel] = roots
-  return { roots, conceptModel, implementationModel, refinementModel, deliveryModel, fragmentModel, basaltModel }
+  return Object.fromEntries(entries) as Record<Name, Group>
 }

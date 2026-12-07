@@ -5,41 +5,51 @@ import {
   HemisphereLight,
   MathUtils,
   Mesh,
+  MeshStandardMaterial,
   NeutralToneMapping,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
+  Vector4,
   WebGLRenderer,
+  type Group,
 } from 'three'
-import { BURNT_ORANGE, makeSculpture, STONE_HEIGHT } from './Sculpture'
+import { BURNT_ORANGE, makeSculpture, prepareConcept, STONE_HEIGHT } from './Sculpture'
 import { disposeModels, loadLabModels } from './labModels'
-import { STAGES, type StageId } from './stages'
+import { STAGES, STAGE_IDS, type StageId } from './stages'
 import { TransitionDirector } from './TransitionDirector'
 import { adjacentStage, ExhibitionPlayer, type PlaybackIntent } from './ExhibitionPlayer'
 import { BasaltGates } from './BasaltGates'
-import { finishBasalt, makeVolcanicSand } from './labMaterials'
+import { finishBasalt, finishVolcanicSand } from './labMaterials'
+import { disposeLabTextures, loadLabTextures, type LabTextures } from './labTextures'
 
 const GRAPHITE = '#100f10'
 const SCAN_DURATION = 3000
 
 interface SceneEvents {
   playback: (intent: PlaybackIntent, reduced: boolean) => void
+  playbackReady: (ready: boolean) => void
   status: (status: 'ready' | 'fallback') => void
   commit: (stage: StageId, domReady: () => void) => void
   cover: (left: number, right: number, insurance: boolean) => void
   settled: () => void
 }
 
+type LabModels = Awaited<ReturnType<typeof loadLabModels>>
+
 export class LabSceneController {
   private readonly scene = new Scene()
   private readonly camera = new PerspectiveCamera(33, 1, 0.1, 160)
   private readonly assetRequest = new AbortController()
-  private models?: Awaited<ReturnType<typeof loadLabModels>>
+  private readonly models: Partial<LabModels> = {}
+  private readonly textures: Partial<LabTextures> = {}
+  private concept?: Group
   private sculpture?: ReturnType<typeof makeSculpture>
   private readonly basalt = new BasaltGates()
   private readonly director = new TransitionDirector(this.basalt)
   private readonly player = new ExhibitionPlayer()
-  private readonly ground = new Mesh(new PlaneGeometry(240, 240), makeVolcanicSand())
+  private readonly ground = new Mesh(new PlaneGeometry(240, 240),
+    new MeshStandardMaterial({ color: '#16191e', roughness: 1, toneMapped: false }))
   private readonly key = new DirectionalLight('#ffecd8')
   private readonly rim = new DirectionalLight(BURNT_ORANGE)
   private readonly mobile = window.matchMedia('(max-width: 760px), (hover: none) and (pointer: coarse)')
@@ -48,10 +58,16 @@ export class LabSceneController {
   private resolution?: MediaQueryList
   private frameId?: number
   private active = false
+  private nearby = false
   private disposed = false
   private contextLost = false
   private restoreAttempted = false
   private ready = false
+  private openingCompiled = false
+  private stageProgramsQueued = false
+  private warmStageIndex = 1
+  private playbackPrepared = false
+  private readonly viewport = new Vector4()
   private idlePaused = false
   private lastTime?: number
   private width = 0
@@ -131,16 +147,26 @@ export class LabSceneController {
 
   private async loadAssets() {
     try {
-      const models = await loadLabModels(this.assetRequest.signal)
-      if (this.disposed) {
-        disposeModels(models.roots)
-        return
-      }
-      this.models = models
-      this.sculpture = makeSculpture(models)
+      const [opening, environment] = await this.loadBatch(
+        ['conceptModel', 'basaltModel'], ['primordial', 'basalt', 'sand'],
+      )
+      if (this.disposed) return
+      const { conceptModel, basaltModel } = opening
+      prepareConcept(conceptModel, environment)
+      finishBasalt(basaltModel, environment)
+      finishVolcanicSand(this.ground.material, environment)
+      this.basalt.root.add(basaltModel)
+      this.concept = conceptModel
+      this.scene.add(conceptModel)
+      this.applyStage(this.director.currentStage)
+      this.requestFrame()
+
+      const [later, finish] = await this.loadBatch(
+        ['deliveryModel', 'implementationModel', 'refinementModel', 'fragmentModel'], ['fine'],
+      )
+      if (this.disposed) return
+      this.sculpture = makeSculpture({ conceptModel, ...later }, { ...environment, ...finish })
       this.scene.add(this.sculpture.root)
-      finishBasalt(models.basaltModel)
-      this.basalt.root.add(models.basaltModel)
       this.applyStage(this.director.currentStage)
       this.requestFrame()
     } catch {
@@ -150,15 +176,42 @@ export class LabSceneController {
     }
   }
 
+  private loadBatch<Model extends keyof LabModels, Surface extends keyof LabTextures>(
+    models: readonly Model[],
+    textures: readonly Surface[],
+  ) {
+    const { signal } = this.assetRequest
+    // Store each fulfilled batch as it arrives so aborts and partial failures
+    // release both groups even when they settle in different orders.
+    return Promise.all([
+      loadLabModels(models, signal).then(loaded => {
+        if (this.disposed) disposeModels(Object.values(loaded))
+        else Object.assign(this.models, loaded)
+        return loaded
+      }),
+      loadLabTextures(textures, signal).then(loaded => {
+        if (this.disposed) disposeLabTextures(loaded)
+        else Object.assign(this.textures, loaded)
+        return loaded
+      }),
+    ])
+  }
+
+  setNearby(nearby: boolean) {
+    this.nearby = nearby
+    if (nearby) this.requestFrame()
+    else if (!this.active) this.cancelFrame()
+  }
+
   setActive(active: boolean) {
     this.active = active
     this.player.setVisible(active)
-    if (active) this.requestFrame()
-    else this.cancelFrame()
+    if (!active) this.cancelFrame()
+    this.requestFrame()
   }
 
   setPlaying(playing: boolean) {
-    if (!this.ready || this.disposed || this.contextLost || this.motion.matches) return
+    if (!this.ready || !this.playbackPrepared || this.disposed || this.contextLost || this.motion.matches) return
     if (playing === (this.player.intent === 'playing')) return
     if (!playing) {
       this.player.pause()
@@ -173,7 +226,7 @@ export class LabSceneController {
   }
 
   stepStage(direction: -1 | 1) {
-    if (!this.ready || this.disposed || this.contextLost || !this.motion.matches ||
+    if (!this.ready || !this.playbackPrepared || this.disposed || this.contextLost || !this.motion.matches ||
         !this.director.requestStatic(adjacentStage(this.director.currentStage, direction))) return false
     this.player.selectStaticStage()
     this.notifyPlayback()
@@ -211,8 +264,14 @@ export class LabSceneController {
     this.requestFrame()
   }
 
+  private get preparing() {
+    return this.nearby && (!this.ready || (!!this.sculpture && !this.playbackPrepared))
+  }
+
   private requestFrame = () => {
-    if (this.sculpture && this.active && !document.hidden && !this.disposed && !this.contextLost && this.frameId === undefined) {
+    if (this.concept && (this.sculpture || this.director.currentStage === 'concept') &&
+        (this.active || this.preparing) && !document.hidden &&
+        !this.disposed && !this.contextLost && this.frameId === undefined) {
       this.frameId = requestAnimationFrame(this.render)
     }
   }
@@ -226,7 +285,7 @@ export class LabSceneController {
 
   private render = (time: number) => {
     this.frameId = undefined
-    if (!this.sculpture || !this.active || document.hidden || this.disposed || this.contextLost) return
+    if (!this.concept || (!this.active && !this.preparing) || document.hidden || this.disposed || this.contextLost) return
 
     const width = this.host.clientWidth
     const height = this.host.clientHeight
@@ -246,10 +305,15 @@ export class LabSceneController {
         this.camera.updateProjectionMatrix()
       }
 
+      if (!this.ready && !this.restoreAttempted && !this.prepareOpeningPrograms()) {
+        this.requestFrame()
+        return
+      }
+
       const reduced = this.motion.matches
       const delta = this.lastTime === undefined ? 0 : MathUtils.clamp(time - this.lastTime, 0, 50)
-      this.lastTime = time
-      const idleOrbit = !reduced && !this.idlePaused && this.player.intent === 'awaiting-start'
+      this.lastTime = this.active ? time : undefined
+      const idleOrbit = this.active && !reduced && !this.idlePaused && this.player.intent === 'awaiting-start'
       const playing = !reduced && this.ready && this.player.running
       if (!reduced && !this.idlePaused) this.director.advance(delta, playing, idleOrbit)
       const cover = this.director.positionCamera(this.camera)
@@ -263,7 +327,17 @@ export class LabSceneController {
       if (this.director.currentStage === 'architecture') {
         if (reduced) this.director.stageElapsed = Math.max(this.director.stageElapsed, SCAN_DURATION)
         const progress = MathUtils.clamp(this.director.stageElapsed / SCAN_DURATION, 0, 1)
-        this.sculpture.setScanHeight(STONE_HEIGHT * progress)
+        this.sculpture?.setScanHeight(STONE_HEIGHT * progress)
+      }
+
+      if (this.ready && this.sculpture && this.warmStageIndex < STAGE_IDS.length) {
+        if (!this.stageProgramsQueued) {
+          for (const root of this.sculpture.unclippedForms) {
+            this.renderer.compile(root, this.camera, this.scene)
+          }
+          this.stageProgramsQueued = true
+        }
+        if (this.programsLinked()) this.warmNextStage()
       }
       this.renderer.render(this.scene, this.camera)
       if (this.renderer.getContext().isContextLost()) return
@@ -271,13 +345,56 @@ export class LabSceneController {
         this.ready = true
         this.events.status('ready')
       }
+      if (!this.playbackPrepared && this.warmStageIndex === STAGE_IDS.length) {
+        this.playbackPrepared = true
+        this.events.playbackReady(true)
+      }
       if (this.director.didRender()) this.events.settled()
-      if ((!reduced && !this.idlePaused && (this.player.running || idleOrbit || this.director.wiping)) ||
-          this.director.staticPending) this.requestFrame()
+      if (this.preparing || (this.active && (
+        (!reduced && !this.idlePaused && (this.player.running || idleOrbit || this.director.wiping)) ||
+        this.director.staticPending
+      ))) this.requestFrame()
       else this.lastTime = undefined
     } catch {
       this.showFallback()
       this.dispose()
+    }
+  }
+
+  private prepareOpeningPrograms() {
+    if (!this.openingCompiled && this.concept) {
+      for (const root of [this.concept, this.basalt.root, this.ground]) {
+        this.renderer.compile(root, this.camera, this.scene)
+      }
+      this.openingCompiled = true
+    }
+    return this.programsLinked()
+  }
+
+  private programsLinked() {
+    const { renderer } = this
+    // Poll in the controller's cancellable frame callback. The renderer's
+    // async polling can outlive a disposed material or lost WebGL context.
+    const gl = renderer.getContext()
+    const parallel = gl.getExtension('KHR_parallel_shader_compile')
+    return !parallel || (renderer.info.programs ?? []).every(program =>
+      gl.getProgramParameter(program.program as WebGLProgram, parallel.COMPLETION_STATUS_KHR),
+    )
+  }
+
+  private warmNextStage() {
+    const stage = STAGE_IDS[this.warmStageIndex]
+    this.renderer.getViewport(this.viewport)
+    this.renderer.setViewport(0, 0, 1, 1)
+    this.applyStage(stage)
+    try {
+      // Use the display framebuffer so clipping, lighting and color-space
+      // variants match playback. Restore and redraw the live pose this frame.
+      this.renderer.render(this.scene, this.camera)
+      this.warmStageIndex++
+    } finally {
+      this.renderer.setViewport(this.viewport)
+      this.applyStage(this.director.currentStage)
     }
   }
 
@@ -292,6 +409,8 @@ export class LabSceneController {
   private showFallback() {
     if (this.ready) this.director.freezeForStatic(this.camera, this.motion.matches)
     this.ready = false
+    this.playbackPrepared = false
+    this.events.playbackReady(false)
     this.idlePaused = true
     this.player.pause()
     this.notifyPlayback()
@@ -312,6 +431,8 @@ export class LabSceneController {
     if (!this.contextLost || this.restoreAttempted || this.disposed) return
     this.restoreAttempted = true
     this.contextLost = false
+    this.warmStageIndex = 0
+    this.stageProgramsQueued = false
     if (this.motion.matches) this.director.freezeForStatic(this.camera, true)
     this.key.shadow.dispose()
     this.key.shadow.map = null
@@ -334,9 +455,10 @@ export class LabSceneController {
     canvas.removeEventListener('webglcontextrestored', this.handleContextRestored)
     this.assetRequest.abort()
     this.sculpture?.dispose()
-    if (this.models) disposeModels(this.models.roots)
+    disposeModels(Object.values(this.models))
     this.ground.geometry.dispose()
     this.ground.material.dispose()
+    disposeLabTextures(this.textures)
     this.key.shadow.dispose()
     this.scene.clear()
     this.renderer.dispose()

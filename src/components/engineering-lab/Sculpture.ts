@@ -14,6 +14,7 @@ import {
 } from 'three'
 import { type loadLabModels } from './labModels'
 import { finishMarble } from './labMaterials'
+import type { LabTextures } from './labTextures'
 import { STAGES, type StageId } from './stages'
 
 export const STONE_WIDTH = 1.46
@@ -104,15 +105,22 @@ function makeFragments(model: Group) {
   }
 }
 
-type SculptureModels = Awaited<ReturnType<typeof loadLabModels>>
+type SculptureModels = Omit<Awaited<ReturnType<typeof loadLabModels>>, 'basaltModel'>
 
-export function makeSculpture({ conceptModel, deliveryModel, implementationModel, refinementModel, fragmentModel }: SculptureModels) {
-  conceptModel.scale.y = STONE_HEIGHT / 3.5
-  finishMarble(conceptModel, 'raw')
-  finishMarble(implementationModel, 'raw')
-  finishMarble(refinementModel, 'raw', 'subtle')
-  finishMarble(deliveryModel, 'satin', 'full')
-  finishMarble(fragmentModel, 'raw')
+export function prepareConcept(concept: Group, textures: Pick<LabTextures, 'primordial'>) {
+  concept.scale.y = STONE_HEIGHT / 3.5
+  finishMarble(concept, textures, 'raw')
+  concept.traverse(object => { if (object instanceof Mesh) object.castShadow = true })
+}
+
+export function makeSculpture(
+  { conceptModel, deliveryModel, implementationModel, refinementModel, fragmentModel }: SculptureModels,
+  textures: LabTextures,
+) {
+  finishMarble(implementationModel, textures, 'raw')
+  finishMarble(refinementModel, textures, 'raw', 'subtle')
+  finishMarble(deliveryModel, textures, 'satin', 'full')
+  finishMarble(fragmentModel, textures, 'raw')
 
   const root = new Group()
   const above = new Plane(new Vector3(0, 1, 0), 0)
@@ -162,7 +170,7 @@ export function makeSculpture({ conceptModel, deliveryModel, implementationModel
     concept: conceptModel, architecture: scan, implementation: implementationModel,
     refinement: refinementModel, delivery: deliveryModel,
   }
-  for (const model of [conceptModel, implementationModel, refinementModel, deliveryModel]) {
+  for (const model of [implementationModel, refinementModel, deliveryModel]) {
     model.traverse(object => { if (object instanceof Mesh) object.castShadow = true })
   }
   const debris = makeFragments(fragmentModel)
@@ -170,6 +178,9 @@ export function makeSculpture({ conceptModel, deliveryModel, implementationModel
 
   return {
     root,
+    // Architecture's local clipping variants are prepared by an actual draw.
+    // The other forms can submit their links in parallel first.
+    unclippedForms: [implementationModel, refinementModel, deliveryModel, debris.root],
     setStage(stage: StageId) {
       for (const id of Object.keys(forms) as StageId[]) forms[id].visible = id === stage
       debris.setCount(STAGES[stage].debris)
