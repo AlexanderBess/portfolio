@@ -134,10 +134,12 @@ const intent = ref<PlaybackIntent>('awaiting-start')
 const reduced = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 const staticNavigation = computed(() => reduced.value || status.value === 'fallback')
 const posterStage = computed(() => status.value === 'fallback' ? currentStage.value : 'concept')
-const groundedPoster = computed(() => props.spatialPreview && posterStage.value === 'concept' &&
+const descentPoster = computed(() => props.spatialPreview &&
   (props.spatialActive ?? document.documentElement.dataset.theme !== 'light'))
+const groundedPoster = computed(() => descentPoster.value && posterStage.value === 'concept')
 const groundedMobilePoster = posters['./assets/posters/descent-concept-mobile.webp']
-const posterUrl = computed(() => posters[`./assets/posters/${groundedPoster.value ? 'descent-concept' : posterStage.value}.webp`])
+const posterUrl = computed(() =>
+  posters[`./assets/posters/${descentPoster.value ? 'descent-' : ''}${posterStage.value}.webp`])
 const posterImage = ref<HTMLImageElement>()
 const posterState = ref<'pending' | 'decoded' | 'failed'>('pending')
 const fallbackNotice = computed(() => {

@@ -119,8 +119,9 @@ export class LabSceneController {
   }
 
   private initialize() {
+    const cinematic = !!this.compositing
     this.scene.background = this.compositing ? this.compositing.background : new Color(GRAPHITE)
-    this.scene.fog = new FogExp2(GRAPHITE, .084)
+    this.scene.fog = new FogExp2(cinematic ? '#100f12' : GRAPHITE, cinematic ? .076 : .084)
     this.ground.rotation.x = -Math.PI / 2
     this.ground.receiveShadow = true
 
@@ -137,7 +138,17 @@ export class LabSceneController {
     shadow.radius = 5
 
     this.rim.position.set(3.7, 4.1, -3.8)
-    const fill = new HemisphereLight('#c8c5d0', '#5b5350', .88)
+    if (cinematic) {
+      // Use the existing shadow caster for the solar light and the second
+      // directional light for the study's broad reflected fill.
+      this.key.position.set(3.7, 2.65, -3.8)
+      this.key.color.set('#ff975f')
+      this.rim.position.set(-3.4, 3, 4.2)
+      this.rim.color.set('#fff2e8')
+    }
+    const fill = cinematic
+      ? new HemisphereLight('#c6cbd6', '#776d66', .74)
+      : new HemisphereLight('#c8c5d0', '#5b5350', .88)
     this.scene.add(this.basalt.root, this.ground, this.key, this.rim, fill)
     this.renderer.localClippingEnabled = true
     this.renderer.toneMapping = NeutralToneMapping
@@ -174,17 +185,19 @@ export class LabSceneController {
 
   private async loadAssets() {
     try {
+      const cinematic = !!this.compositing
       const [opening, environment] = await this.loadBatch(
-        ['conceptModel', 'basaltModel'], ['primordial', 'basalt', 'sand'],
+        cinematic ? ['conceptModel', 'basaltModel', 'landmarkModel'] : ['conceptModel', 'basaltModel'],
+        ['primordial', 'basalt', 'sand'],
       )
       if (this.disposed) return
       const { conceptModel, basaltModel } = opening
       prepareConcept(conceptModel, environment)
-      finishBasalt(basaltModel, environment)
-      finishVolcanicSand(this.ground.material, environment)
+      finishBasalt(basaltModel, environment, cinematic)
+      finishVolcanicSand(this.ground.material, environment, cinematic)
       this.compositing?.attachGround(this.ground.material)
       if (this.compositing) {
-        this.world = new LabWorld(basaltModel, environment, this.rim.position)
+        this.world = new LabWorld(opening.landmarkModel, environment, this.key.position)
         this.world.root.visible = this.compositing.active
         this.scene.add(this.world.root)
       }
@@ -194,11 +207,13 @@ export class LabSceneController {
       this.applyStage(this.director.currentStage)
       this.requestFrame()
 
+      const polishedMap = cinematic ? 'solarMarble' : 'fine'
       const [later, finish] = await this.loadBatch(
-        ['deliveryModel', 'implementationModel', 'refinementModel', 'fragmentModel'], ['fine'],
+        ['deliveryModel', 'implementationModel', 'refinementModel', 'fragmentModel'], [polishedMap],
       )
       if (this.disposed) return
-      this.sculpture = makeSculpture({ conceptModel, ...later }, { ...environment, ...finish })
+      this.sculpture = makeSculpture({ conceptModel, ...later },
+        { ...environment, fine: finish[polishedMap] }, cinematic)
       this.scene.add(this.sculpture.root)
       this.applyStage(this.director.currentStage)
       this.requestFrame()
@@ -463,8 +478,8 @@ export class LabSceneController {
   private applyStage(stage: StageId) {
     const preset = STAGES[stage]
     this.sculpture?.setStage(stage)
-    this.key.intensity = preset.key
-    this.rim.intensity = preset.rim
+    this.key.intensity = preset.key * (this.compositing ? .94 : 1)
+    this.rim.intensity = preset.rim * (this.compositing ? 1.65 : 1)
     this.renderer.shadowMap.needsUpdate = true
   }
 

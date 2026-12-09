@@ -44,5 +44,9 @@ The supplied originals remain under docs/design/engineering-lab/assets/materials
 Runtime derivatives use sRGB WebP color and lossless linear PNG surface maps.
 Blender decoded the EXRs offline as Non-Color data. Area-filtered normals were
 renormalized, with OpenGL normal XY packed into RG and roughness into B.
-Solar tint comes from Marble 012's color, and Aerial Beach 01 is darkened to
-charcoal in the sand shader.
+The regular Lab derives its solar tint from Marble 012. The cinematic Lab
+uses prepared SM-01 Solar Marble, derived from Meshy Calacatta Gold (CC0).
+https://www.meshy.ai/textures
+
+Its distant basalt silhouettes are exported from the final cinematic study.
+Aerial Beach 01 is darkened to charcoal in the sand shader.

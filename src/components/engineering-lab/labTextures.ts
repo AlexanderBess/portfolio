@@ -3,6 +3,8 @@ import primordialColor from './assets/materials/primordial-color.webp?url'
 import primordialSurface from './assets/materials/primordial-surface.png?url'
 import fineColor from './assets/materials/fine-color.webp?url'
 import fineSurface from './assets/materials/fine-surface.png?url'
+import solarColor from './assets/materials/solar-marble-color.webp?url'
+import solarSurface from './assets/materials/solar-marble-surface.png?url'
 import basaltColor from './assets/materials/basalt-color.webp?url'
 import basaltSurface from './assets/materials/basalt-surface.png?url'
 import sandColor from './assets/materials/sand-color.webp?url'
@@ -11,6 +13,7 @@ import sandSurface from './assets/materials/sand-surface.png?url'
 const maps = {
   primordial: [primordialColor, primordialSurface],
   fine: [fineColor, fineSurface],
+  solarMarble: [solarColor, solarSurface],
   basalt: [basaltColor, basaltSurface],
   sand: [sandColor, sandSurface],
 } as const

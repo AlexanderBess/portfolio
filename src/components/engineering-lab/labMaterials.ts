@@ -130,7 +130,44 @@ const basaltSurface = /* glsl */ `
   vec3 labGradient = sampleData.gradient * .47;
 `
 
-function marbleSurface(finish: MarbleFinish, polish: number, solar: SolarMarble) {
+const cinematicSandSurface = /* glsl */ `
+  vec2 groundUV = vLabPosition.xy * .36;
+  // The study's second layer uses a 26-degree rotation and 0.56 scale.
+  mat2 coarseMapping = .56 * mat2(.898794, .438371, -.438371, .898794);
+  vec2 coarseUV = coarseMapping * groundUV + vec2(.37, .61);
+  vec2 dx = dFdx(groundUV);
+  vec2 dy = dFdy(groundUV);
+  LabSample coarse = labPlanar(labColorMap, labSurfaceMap, coarseUV, coarseMapping * dx, coarseMapping * dy);
+  float distanceFade = 1.0 - smoothstep(10.0, 29.0, length(vViewPosition));
+  float fineWeight = .65 * distanceFade;
+  float tone = labLuminance(coarse.color);
+  float relief = coarse.roughness;
+  // Keep the coarse bed and the fine ripple relief at separate strengths.
+  vec2 slope = coarse.gradient.xy * coarseMapping * (.35 * distanceFade);
+  if (fineWeight > 0.0) {
+    LabSample fine = labPlanar(labColorMap, labSurfaceMap, groundUV, dx, dy);
+    tone = mix(tone, labLuminance(fine.color), fineWeight);
+    relief = mix(relief, fine.roughness, fineWeight);
+    slope += fine.gradient.xy * (1.25 * fineWeight);
+  }
+  float contact = smoothstep(.40, 1.12, length(vLabPosition.xy * vec2(1.0, 1.45)));
+  float pool = exp(-.045 * dot(vLabPosition.xy, vLabPosition.xy));
+  float contrast = mix(.83, .64 + 2.0 * tone, distanceFade);
+  diffuseColor.rgb *= contrast * mix(.30, 1.0, pool) * mix(.55, 1.0, contact);
+  float labRoughness = .68 + .22 * relief;
+  vec3 labGradient = vec3(slope, 0.0);
+`
+
+const cinematicBasaltSurface = /* glsl */ `
+  ${triplanarWeights}
+  LabSample sampleData = labTriplanar(labColorMap, labSurfaceMap, vLabPosition * .64, weights);
+  float tone = labLuminance(sampleData.color);
+  diffuseColor.rgb *= (.19 + 3.15 * tone) * vec3(.90, .94, 1.03);
+  float labRoughness = .62 + .24 * sampleData.roughness;
+  vec3 labGradient = sampleData.gradient * .52;
+`
+
+function marbleSurface(finish: MarbleFinish, polish: number, solar: SolarMarble, cinematic: boolean) {
   const raw = polish < 1 ? /* glsl */ `
     LabSample raw = labTriplanar(labColorMap, labSurfaceMap, stone * vec3(.52, .52, .32), weights);
     float rawValue = labLuminance(raw.color);
@@ -140,14 +177,16 @@ function marbleSurface(finish: MarbleFinish, polish: number, solar: SolarMarble)
   ` : ''
   const fine = polish > 0 ? /* glsl */ `
     LabSample fine = labTriplanar(${polish < 1 ? 'labFineColor, labFineSurface' : 'labColorMap, labSurfaceMap'}, stone * .48 + vec3(.11, .38, .20), weights);
-    vec3 fineColor = mix(vec3(.74), fine.color * 2.0, .66);
-    vec3 fineGradient = fine.gradient * .24;
-    float fineRoughness = .43 + .60 * fine.roughness;
+    vec3 fineColor = ${cinematic ? 'fine.color' : 'mix(vec3(.74), fine.color * 2.0, .66)'};
+    vec3 fineGradient = fine.gradient * ${cinematic ? '.15' : '.24'};
+    float fineRoughness = ${cinematic
+      ? (solar === 'full' ? 'mix(.29, .56, fine.roughness)' : 'fine.roughness')
+      : '.43 + .60 * fine.roughness'};
   ` : ''
   const layers = polish === 0 ? 'raw' : polish === 1 ? 'fine' : undefined
   const factor = polish.toFixed(2)
   const blend = (attribute: string) => layers ? layers + attribute : `mix(raw${attribute}, fine${attribute}, ${factor})`
-  const solarTint = polish > 0 && solar !== 'none' ? /* glsl */ `
+  const solarTint = !cinematic && polish > 0 && solar !== 'none' ? /* glsl */ `
     // Traces follow darker minerals already present in Marble 012.
     float inclusion = 1.0 - smoothstep(.25, .43, labLuminance(fine.color));
     color = mix(color, color * vec3(1.18, .89, .62), inclusion * ${solar === 'subtle' ? '.12' : '.37'});
@@ -210,6 +249,7 @@ export function finishMarble(
   textures: Pick<LabTextures, 'primordial'> & Partial<Pick<LabTextures, 'fine'>>,
   defaultFinish: 'raw' | 'satin',
   solar: SolarMarble = 'none',
+  cinematic = false,
 ) {
   for (const material of standardMaterials(model)) {
     const region = regions[material.name.replace(/\.\d+$/, '')]
@@ -223,18 +263,23 @@ export function finishMarble(
     if (!primary || (polish > 0 && !textures.fine)) throw new Error('Fine Marble is unavailable')
     const blend = polish > 0 && polish < 1 ? textures.fine : undefined
     const tint = polish > 0 ? solar : 'none'
-    applySurface(material, finish, primary, marbleSurface(finish, polish, tint), `${polish}:${tint}`, blend)
+    if (cinematic && polish > 0) {
+      material.emissive.set(0x000000)
+      if (polish === 1) material.color.set(0xffffff)
+    }
+    applySurface(material, finish, primary, marbleSurface(finish, polish, tint, cinematic),
+      `${polish}:${tint}:${cinematic}`, blend)
   }
 }
 
-export function finishBasalt(model: Group, textures: Pick<LabTextures, 'basalt'>) {
+export function finishBasalt(model: Group, textures: Pick<LabTextures, 'basalt'>, cinematic = false) {
   for (const material of standardMaterials(model)) {
-    applySurface(material, 'basalt', textures.basalt, basaltSurface)
+    applySurface(material, 'basalt', textures.basalt, cinematic ? cinematicBasaltSurface : basaltSurface, String(cinematic))
   }
 }
 
-export function finishVolcanicSand(material: MeshStandardMaterial, textures: Pick<LabTextures, 'sand'>) {
-  applySurface(material, 'sand', textures.sand, sandSurface)
+export function finishVolcanicSand(material: MeshStandardMaterial, textures: Pick<LabTextures, 'sand'>, cinematic = false) {
+  applySurface(material, 'sand', textures.sand, cinematic ? cinematicSandSurface : sandSurface, String(cinematic))
 }
 
 function standardMaterials(model: Group) {

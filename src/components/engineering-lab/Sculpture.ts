@@ -105,7 +105,7 @@ function makeFragments(model: Group) {
   }
 }
 
-type SculptureModels = Omit<Awaited<ReturnType<typeof loadLabModels>>, 'basaltModel'>
+type SculptureModels = Omit<Awaited<ReturnType<typeof loadLabModels>>, 'basaltModel' | 'landmarkModel'>
 
 export function prepareConcept(concept: Group, textures: Pick<LabTextures, 'primordial'>) {
   concept.scale.y = STONE_HEIGHT / 3.5
@@ -115,11 +115,12 @@ export function prepareConcept(concept: Group, textures: Pick<LabTextures, 'prim
 
 export function makeSculpture(
   { conceptModel, deliveryModel, implementationModel, refinementModel, fragmentModel }: SculptureModels,
-  textures: LabTextures,
+  textures: Pick<LabTextures, 'primordial' | 'fine'>,
+  cinematic: boolean,
 ) {
   finishMarble(implementationModel, textures, 'raw')
-  finishMarble(refinementModel, textures, 'raw', 'subtle')
-  finishMarble(deliveryModel, textures, 'satin', 'full')
+  finishMarble(refinementModel, textures, 'raw', 'subtle', cinematic)
+  finishMarble(deliveryModel, textures, 'satin', 'full', cinematic)
   finishMarble(fragmentModel, textures, 'raw')
 
   const root = new Group()

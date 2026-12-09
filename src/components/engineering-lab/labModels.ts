@@ -1,6 +1,7 @@
 import { Mesh, type Group, type Object3D, type Texture } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import basalt from './assets/basalt-gates.glb?url'
+import landmarks from './assets/basalt-landmarks.glb?url'
 import concept from './assets/concept.glb?url'
 import delivery from './assets/delivery.glb?url'
 import fragments from './assets/marble-fragments.glb?url'
@@ -10,6 +11,7 @@ import refinement from './assets/refinement.glb?url'
 const models = {
   conceptModel: concept,
   basaltModel: basalt,
+  landmarkModel: landmarks,
   deliveryModel: delivery,
   implementationModel: implementation,
   refinementModel: refinement,
