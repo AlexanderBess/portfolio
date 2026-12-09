@@ -2,7 +2,7 @@
   <header class="header-shell bd-surface" :class="{ scrolled }">
     <div class="header-frame">
       <div class="header-bar bd-wrap">
-        <RouterLink class="brand" to="#top" aria-current-value="false" :aria-label="t('betweenDimensions.header.home', { name })">
+        <RouterLink class="brand" :to="sectionLink('#top')" aria-current-value="false" :aria-label="t('betweenDimensions.header.home', { name })">
           <img :src="logo" width="54" height="43" alt="" />
           <span class="wordmark">
             <b>{{ name }}</b>
@@ -11,7 +11,7 @@
         </RouterLink>
 
         <nav class="desktop-nav" :aria-label="t('header.a11y.mainNav')">
-          <RouterLink v-for="item in navigation" :key="item.hash" :to="item.hash" aria-current-value="false">
+          <RouterLink v-for="item in navigation" :key="item.hash" :to="sectionLink(item.hash)" aria-current-value="false">
             <small aria-hidden="true">{{ item.number }}</small>{{ t(item.label) }}
           </RouterLink>
         </nav>
@@ -50,7 +50,7 @@
             <Download :size="16" :stroke-width="1.5" aria-hidden="true" />
           </a>
 
-          <RouterLink class="talk" to="#contact" aria-current-value="false">
+          <RouterLink class="talk" :to="sectionLink('#contact')" aria-current-value="false">
             {{ t('betweenDimensions.header.contact') }} <span aria-hidden="true">↗</span>
           </RouterLink>
 
@@ -77,13 +77,13 @@
         class="mobile-menu"
         :aria-label="t('header.a11y.mainNav')"
       >
-        <RouterLink v-for="item in navigation" :key="item.hash" :to="item.hash" aria-current-value="false" @click="closeMenu()">
+        <RouterLink v-for="item in navigation" :key="item.hash" :to="sectionLink(item.hash)" aria-current-value="false" @click="closeMenu()">
           <span aria-hidden="true">{{ item.number }} / </span>{{ t(item.label) }}
         </RouterLink>
         <a :href="cvUrl" :download="cvFilename" @click="closeMenu(true)">
           {{ t('cv.downloadLabel') }}
         </a>
-        <RouterLink class="talk" to="#contact" aria-current-value="false" @click="closeMenu()">
+        <RouterLink class="talk" :to="sectionLink('#contact')" aria-current-value="false" @click="closeMenu()">
           {{ t('betweenDimensions.header.contact') }} <span aria-hidden="true">↗</span>
         </RouterLink>
       </nav>
@@ -95,10 +95,12 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Download } from 'lucide-vue-next'
+import { useSectionLink } from '@/composables/useSectionLink'
 import { portfolioData } from '@/data/portfolioData'
 import { getCvFilename, getCvUrl } from '@/utils/cv'
 
 const { t, locale } = useI18n()
+const sectionLink = useSectionLink()
 const { name } = portfolioData.personalInfo
 const navigation = [
   { number: '01', hash: '#work', label: 'betweenDimensions.header.work' },

@@ -1,0 +1,357 @@
+html:not([data-theme='light']) .descent-host:has(> .descent-world[data-enabled]) {
+  position: relative;
+  isolation: isolate;
+  background: #111111;
+}
+
+html:not([data-theme='light']) .descent-host:has(> .descent-world[data-enabled]) > .bd-surface {
+  background: transparent;
+}
+
+.descent-world {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: clip;
+  pointer-events: none;
+  --descent-warmth: 177 115 75;
+  --descent-haze: 111 105 98;
+}
+
+.descent-world:not([data-enabled]),
+html[data-theme='light'] .descent-world {
+  display: none;
+}
+
+.descent-zone {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(var(--zone-top) - var(--zone-overlap));
+  block-size: calc(var(--zone-height) + 2 * var(--zone-overlap));
+  view-timeline-name: --descent-zone;
+  --zone-overlap: min(20svh, var(--zone-height) * .18);
+}
+
+.descent-air,
+.descent-particles,
+.descent-forms,
+.descent-terrain {
+  position: absolute;
+  inset: 0;
+}
+
+.descent-air {
+  animation: descent-breathe 26s ease-in-out infinite paused;
+  background:
+    radial-gradient(ellipse var(--solar-size, 57% 47%) at var(--solar-origin, 86% 52%),
+      rgb(var(--descent-warmth) / calc(var(--descent-solar) * var(--solar-gain, .13))), transparent 100%),
+    radial-gradient(ellipse var(--haze-size, 70% 48%) at var(--haze-origin, 68% 54%),
+      rgb(var(--descent-haze) / calc(var(--descent-atmosphere) * var(--haze-gain, .22))), transparent 100%);
+}
+
+.descent-world:not([data-breathing]) .descent-air { animation: none; }
+
+[data-zone='home'] {
+  --solar-origin: 83% 30%;
+  --solar-gain: .13;
+  --haze-origin: 52% 50%;
+  --haze-gain: .11;
+}
+
+[data-zone='work'] {
+  --solar-origin: 94% 52%;
+  --solar-size: 54% 38%;
+  --solar-gain: .11;
+  --haze-origin: 31% 62%;
+  --haze-size: 77% 35%;
+  --haze-gain: .19;
+}
+
+[data-zone='capabilities'] {
+  --solar-origin: 85% 57%;
+  --solar-size: 62% 42%;
+  --solar-gain: .15;
+  --haze-origin: 76% 60%;
+  --haze-gain: .20;
+}
+
+[data-zone='about'] {
+  --solar-origin: 82% 68%;
+  --solar-gain: .13;
+  --haze-origin: 11% 66%;
+  --haze-gain: .25;
+}
+
+[data-zone='engineering-lab'] {
+  --solar-origin: 85% 67%;
+  --solar-size: 61% 38%;
+  --solar-gain: .12;
+  --haze-origin: 50% 61%;
+  --haze-size: 80% 39%;
+  --haze-gain: .26;
+}
+
+[data-zone='contact'] {
+  --solar-origin: 82% 34%;
+  --solar-size: 64% 40%;
+  --solar-gain: .10;
+  --haze-origin: 54% 29%;
+  --haze-size: 76% 45%;
+  --haze-gain: .20;
+}
+
+.descent-forms {
+  display: none;
+  opacity: calc(var(--descent-depth) * var(--form-depth, .74));
+  mask-image: linear-gradient(transparent 16%, #000 48%, #000 62%, transparent 93%);
+}
+
+.descent-world[data-depth] .descent-forms { display: block; }
+
+.descent-world:not([data-depth]) :is([data-zone='work'], [data-zone='capabilities'], [data-zone='about']) {
+  --solar-gain: .13;
+  --haze-gain: .11;
+}
+
+[data-zone='capabilities'] .descent-forms { --form-depth: .36; }
+
+.descent-forms i {
+  position: absolute;
+  inset: 21% 2% 19% auto;
+  inline-size: min(29vw, 28rem);
+  background:
+    linear-gradient(104deg, #181817 30%, #262320 57%, #38312a 57.3%, #201e1c 91%, #40362d);
+  clip-path: polygon(18% 27%, 57% 2%, 76% 9%, 99% 85%, 85% 100%, 0 100%);
+  --parallax-travel: 54px;
+}
+
+.descent-forms i:nth-child(2) {
+  inset: 35% auto 9% -7%;
+  inline-size: min(31vw, 30rem);
+  background: linear-gradient(113deg, #0c0c0c 41%, #1a1918 75%, #39312b 100%);
+  clip-path: polygon(0 19%, 52% 6%, 78% 14%, 100% 100%, 0 100%);
+  --parallax-travel: 128px;
+}
+
+.descent-forms i:nth-child(3) {
+  inset: 33% 24% 14% auto;
+  inline-size: min(18vw, 17rem);
+  background: linear-gradient(108deg, #1d1d1b, #35302c);
+  clip-path: polygon(21% 31%, 55% 18%, 68% 24%, 92% 84%, 100% 100%, 0 100%);
+  opacity: .57;
+  --parallax-travel: 25px;
+}
+
+[data-zone='capabilities'] .descent-forms i:first-child {
+  inset: 34% 3% 24% auto;
+  inline-size: min(17vw, 16rem);
+}
+
+[data-zone='capabilities'] .descent-forms i:nth-child(2) { display: none; }
+
+.descent-particles {
+  display: none;
+  opacity: var(--descent-particles);
+  background:
+    radial-gradient(circle at 13% 26%, #e5ad75 0 1px, transparent 1.6px),
+    radial-gradient(circle at 24% 62%, #908478 0 .7px, transparent 1.4px),
+    radial-gradient(circle at 40% 39%, #98897d 0 .8px, transparent 1.5px),
+    radial-gradient(circle at 63% 17%, #cf9c69 0 1px, transparent 1.7px),
+    radial-gradient(circle at 74% 56%, #e5ad75 0 .8px, transparent 1.6px),
+    radial-gradient(circle at 82% 39%, #ad927a 0 1px, transparent 1.7px),
+    radial-gradient(circle at 86% 77%, #bb8f6b 0 .7px, transparent 1.4px),
+    radial-gradient(circle at 94% 63%, #e5ad75 0 1px, transparent 1.8px);
+  animation: descent-drift 34s ease-in-out infinite alternate paused;
+}
+
+.descent-world[data-matter] .descent-particles { display: block; }
+[data-zone='work'] .descent-particles { animation-delay: -8s; }
+[data-zone='about'] .descent-particles { animation-delay: -17s; }
+
+[data-zone='landscape'] {
+  --zone-overlap: 0px;
+  --landscape-inset: clamp(7rem, 23svh, 16rem);
+}
+
+[data-zone='landscape'] .descent-forms {
+  inset-block: var(--landscape-inset) auto;
+  block-size: calc(var(--landscape-lab, 48svh) + 55svh);
+  opacity: var(--descent-depth);
+  mask-image: none;
+}
+
+.descent-host:has(> .lab-spatial :is(.lab-viewport.is-ready, .lab-poster.is-decoded)) [data-zone='landscape'] .descent-forms {
+  --lab-approach: calc(var(--landscape-lab, 48svh) - var(--landscape-inset));
+  mask-image: linear-gradient(#000 calc(var(--lab-approach) - 50svh), transparent calc(var(--lab-approach) - 16svh));
+}
+
+/* Near rock, a smaller exposed face, then the distant shoulder at the rim. */
+[data-zone='landscape'] .descent-forms i:first-child {
+  inset: 20% auto 2% -7%;
+  inline-size: min(39vw, 41rem);
+  background: linear-gradient(104deg, #0b0b0c 44%, #161514 73%, #2b2521 74%, #151413 96%);
+  clip-path: polygon(0 13%, 23% 4%, 51% 6%, 66% 20%, 83% 32%, 100% 93%, 72% 100%, 0 91%);
+  --parallax-travel: 126px;
+}
+
+[data-zone='landscape'] .descent-forms i:nth-child(2) {
+  inset: 0 -4% 19% auto;
+  inline-size: min(31vw, 31rem);
+  background: linear-gradient(102deg, #141312 38%, #211e1b 64%, #302820 65%, #171615);
+  clip-path: polygon(5% 80%, 32% 29%, 67% 13%, 88% 17%, 100% 33%, 100% 95%, 47% 100%);
+  --parallax-travel: 61px;
+}
+
+[data-zone='landscape'] .descent-forms i:nth-child(3) {
+  inset: 33% 17% 28% auto;
+  inline-size: min(28vw, 30rem);
+  background: linear-gradient(102deg, #141414, #262322);
+  clip-path: polygon(0 86%, 39% 19%, 57% 15%, 78% 39%, 100% 86%, 51% 100%);
+  --parallax-travel: 28px;
+}
+
+.descent-terrain {
+  inset-block-start: var(--landscape-lab, 100%);
+  background:
+    radial-gradient(ellipse 53% 38% at 73% 39%, rgb(91 70 54 / calc(var(--descent-solar) * .32)), transparent 100%),
+    radial-gradient(ellipse 120% 50% at 49% 52%, #25221f, #191817 57%, transparent);
+}
+
+.descent-host .lab-spatial {
+  isolation: auto;
+}
+
+.descent-host .lab-spatial .lab-viewport {
+  z-index: -1;
+  overflow: visible;
+  background: transparent;
+  mask-image: none;
+}
+
+.descent-host .lab-spatial .lab-viewport::after { display: none; }
+
+.descent-host .lab-spatial .lab-composite-bounds {
+  --above: var(--lab-render-above, 115vh);
+  --below: var(--lab-render-below, 42vh);
+  inset-block: calc(-1 * var(--above)) calc(-1 * var(--below));
+  /* Blend only the remote limits of the shared world, outside the old frame. */
+  mask-image: linear-gradient(to bottom,
+    transparent, #000 calc(var(--above) * .41), #000 calc(100% - var(--below) * .81), transparent);
+}
+
+/* Posters retain their original framing and fallback sequence. */
+.descent-host .lab-spatial .lab-poster {
+  mask-image:
+    linear-gradient(to bottom, transparent, #000 17%, #000 74%, transparent 100%),
+    linear-gradient(to right, transparent, #000 22%, #000 79%, transparent);
+  mask-composite: intersect;
+}
+
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  .descent-world[data-motion][data-breathing] [data-visible] .descent-air,
+  .descent-world[data-motion][data-matter] [data-visible] .descent-particles {
+    animation-play-state: running;
+  }
+
+  @supports (animation-timeline: view()) {
+    .descent-world[data-motion][data-parallax] [data-visible] .descent-forms i {
+      animation: descent-parallax linear both;
+      animation-timeline: --descent-zone;
+    }
+  }
+}
+
+@keyframes descent-breathe {
+  0%, 100% { opacity: .86; }
+  50% { opacity: 1; }
+}
+
+@keyframes descent-drift {
+  from { transform: translate3d(-9px, 10px, 0); }
+  to { transform: translate3d(13px, -14px, 0); }
+}
+
+@keyframes descent-parallax {
+  from { transform: translateY(calc(var(--parallax-travel) * var(--descent-parallax) * -.5)); }
+  to { transform: translateY(calc(var(--parallax-travel) * var(--descent-parallax) * .5)); }
+}
+
+@media (max-width: 959px) {
+  .descent-host .lab-spatial .lab-poster {
+    mask-image:
+      linear-gradient(to bottom, transparent, #000 10%, #000 81%, transparent 100%),
+      linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  }
+}
+
+.descent-host .lab-spatial .lab-poster.is-grounded {
+  mask-image:
+    linear-gradient(to bottom, transparent, #000 8%, #000 96%, transparent),
+    linear-gradient(to right, transparent, #000 12%, #000 89%, transparent);
+}
+
+@media (max-width: 760px), (prefers-reduced-motion: reduce) {
+  .descent-air,
+  .descent-particles { animation: none; }
+}
+
+@media (max-width: 760px) {
+  [data-zone='capabilities'] .descent-forms i:nth-child(3) { display: none; }
+  [data-zone='landscape'] .descent-forms i:first-child { inline-size: 49vw; }
+  [data-zone='landscape'] .descent-forms i:nth-child(2) { inline-size: 41vw; }
+}
+
+.descent-tuner {
+  position: fixed;
+  inset-block-start: 104px;
+  inset-inline-end: .75rem;
+  z-index: 19;
+  inline-size: max-content;
+  max-inline-size: calc(100% - 1.5rem);
+  color: #f0eee7;
+  background: #171615;
+  border: 1px solid #8c7869;
+  border-radius: .35rem;
+  font: .8125rem/1.4 var(--bd-sans);
+  color-scheme: dark;
+  accent-color: #f58a53;
+}
+
+.descent-tuner summary { padding: .55rem .75rem; cursor: pointer; }
+.descent-tuner :focus-visible { outline: 2px solid #f58a53; outline-offset: 2px; }
+
+.descent-controls {
+  display: grid;
+  gap: .48rem;
+  inline-size: min(19rem, calc(100vw - 1.65rem));
+  max-block-size: calc(100dvh - 158px);
+  overflow-y: auto;
+  padding: .55rem .75rem .75rem;
+  border-block-start: 1px solid #5b5148;
+}
+
+.descent-light-note { display: none; color: #e1c1ab; }
+html[data-theme='light'] .descent-light-note { display: block; }
+.descent-controls fieldset { display: grid; gap: .3rem; }
+.descent-controls legend { margin-block-end: .25rem; color: #e1c1ab; }
+.descent-controls label { cursor: pointer; }
+.descent-slider { display: grid; grid-template-columns: 1fr auto; }
+.descent-slider input { grid-column: 1 / -1; inline-size: 100%; }
+.descent-jump { display: grid; gap: .25rem; }
+.descent-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+
+.descent-controls :is(button, select, textarea) {
+  min-block-size: 32px;
+  padding: .2rem .4rem;
+  color: inherit;
+  background: #272421;
+  border: 1px solid #8c7869;
+  border-radius: .2rem;
+}
+
+.descent-controls textarea { inline-size: 100%; min-block-size: 5rem; }
+
+@media (max-width: 760px) {
+  .descent-tuner { inset-block-start: 82px; }
+  .descent-controls { max-block-size: calc(100dvh - 136px); }
+}

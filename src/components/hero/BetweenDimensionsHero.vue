@@ -22,13 +22,13 @@
             <a class="primary" :href="`mailto:${email}`">
               {{ t('betweenDimensions.hero.discuss') }} <span aria-hidden="true">↗</span>
             </a>
-            <RouterLink class="work-link" to="#work" aria-current-value="false">
+            <RouterLink class="work-link" :to="sectionLink('#work')" aria-current-value="false">
               {{ t('betweenDimensions.hero.work') }} <span aria-hidden="true">↓</span>
             </RouterLink>
           </div>
         </div>
 
-        <HeroVisual :mode="mode" :animate="canAnimate" @build-settled="buildSettled = true" />
+        <HeroVisual :mode="mode" :animate="canAnimate" @build-settled="onBuildSettled" />
       </div>
 
       <div class="hero-footer">
@@ -67,7 +67,7 @@
           </div>
         </div>
 
-        <RouterLink class="scroll-link" to="#work" aria-current-value="false">
+        <RouterLink class="scroll-link" :to="sectionLink('#work')" aria-current-value="false">
           {{ t('betweenDimensions.hero.scroll') }} <span aria-hidden="true">↓</span>
         </RouterLink>
       </div>
@@ -78,11 +78,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useSectionLink } from '@/composables/useSectionLink'
 import { portfolioData } from '@/data/portfolioData'
 import HeroVisual from './HeroVisual.vue'
 import { coreModes, modeNumbers, type CoreMode } from './engineeringCore'
 
 const { t, locale } = useI18n()
+const emit = defineEmits<{ buildSettled: [] }>()
+const sectionLink = useSectionLink()
 const { email, experienceYears } = portfolioData.personalInfo
 const dwellDuration = 6000
 const visibleThreshold = .15
@@ -90,6 +93,11 @@ const hero = ref<HTMLElement>()
 const modeControls = ref<HTMLElement>()
 const mode = ref<CoreMode>('build')
 const buildSettled = ref(false)
+
+function onBuildSettled() {
+  buildSettled.value = true
+  emit('buildSettled')
+}
 const userPaused = ref(false)
 const keyboardFocus = ref(false)
 const inView = ref(false)

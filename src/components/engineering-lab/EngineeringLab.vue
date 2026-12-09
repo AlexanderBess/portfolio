@@ -1,5 +1,5 @@
 <template>
-  <section id="engineering-lab" ref="lab" class="lab bd-surface" aria-labelledby="engineering-lab-heading">
+  <section id="engineering-lab" ref="lab" class="lab bd-surface" :class="{ 'lab-spatial': spatialActive }" aria-labelledby="engineering-lab-heading">
     <header class="lab-header">
       <h2 id="engineering-lab-heading" class="bd-mono"><span aria-hidden="true">04 / </span>{{ t('title') }}</h2>
       <div class="lab-label bd-mono">
@@ -8,11 +8,16 @@
       </div>
     </header>
     <div class="lab-viewport" :class="{ 'is-ready': status === 'ready' }" aria-hidden="true">
-      <div ref="canvasHost" class="lab-canvas"></div>
-      <div class="lab-poster" :data-preview-stage="posterStage" aria-hidden="true">
-        <div class="lab-stone"></div>
-        <img :src="posters[`./assets/posters/${posterStage}.webp`]"
-          alt="" loading="lazy" decoding="async" />
+      <div ref="canvasHost" class="lab-canvas">
+        <div v-if="spatialPreview" ref="compositeBounds" class="lab-composite-bounds"></div>
+      </div>
+      <div class="lab-poster" :class="{ 'is-decoded': posterState === 'decoded', 'is-grounded': groundedPoster }"
+        :data-preview-stage="posterStage" aria-hidden="true">
+        <picture :key="posterUrl">
+          <source v-if="groundedPoster" media="(max-width: 959px)" :srcset="groundedMobilePoster" />
+          <img ref="posterImage" :src="posterUrl"
+            alt="" loading="lazy" decoding="async" @load="decodePoster" @error="failPoster" />
+        </picture>
       </div>
       <div class="lab-insurance"></div>
     </div>
@@ -34,7 +39,7 @@
       </div>
     </div>
     <p class="sr-only" role="status" aria-atomic="true">{{ t(`stage.${currentStage}.name`) }}</p>
-    <p class="sr-only" role="status">{{ status === 'fallback' ? t('fallback') : '' }}</p>
+    <p class="sr-only" role="status">{{ fallbackNotice }}</p>
     <div ref="controls" class="lab-controls" :class="{ 'is-playback': !staticNavigation && intent !== 'awaiting-start' }">
       <template v-if="staticNavigation">
         <button type="button" :disabled="status !== 'fallback' && !playbackReady" :aria-disabled="busy" @click="stepStage(-1)">
@@ -83,6 +88,7 @@ const { t } = useI18n({
       previous: 'Previous stage',
       next: 'Next stage',
       fallback: 'Showing a static preview.',
+      fallbackText: 'The visual preview is unavailable. Stage descriptions and navigation are still available.',
       stage: {
         concept: { name: 'Concept', first: 'Everything begins', second: 'with an idea.' },
         architecture: { name: 'Architecture', first: 'Give the idea', second: 'a structure.' },
@@ -101,6 +107,7 @@ const { t } = useI18n({
       previous: 'Предыдущий этап',
       next: 'Следующий этап',
       fallback: 'Показано статичное изображение.',
+      fallbackText: 'Изображение недоступно. Описания и переключение этапов по-прежнему доступны.',
       stage: {
         concept: { name: 'Концепция', first: 'Всё начинается', second: 'с идеи.' },
         architecture: { name: 'Архитектура', first: 'Придайте идее', second: 'структуру.' },
@@ -113,8 +120,12 @@ const { t } = useI18n({
 })
 
 const lab = ref<HTMLElement | null>(null)
+const props = withDefaults(defineProps<{ spatialPreview?: boolean; spatialActive?: boolean; criticalReady?: boolean }>(), {
+  spatialActive: undefined,
+})
 const controls = ref<HTMLDivElement | null>(null)
 const canvasHost = ref<HTMLDivElement | null>(null)
+const compositeBounds = ref<HTMLDivElement>()
 const status = ref<'pending' | 'ready' | 'fallback'>('pending')
 const playbackReady = ref(false)
 const currentStage = ref<StageId>('concept')
@@ -123,15 +134,56 @@ const intent = ref<PlaybackIntent>('awaiting-start')
 const reduced = ref(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 const staticNavigation = computed(() => reduced.value || status.value === 'fallback')
 const posterStage = computed(() => status.value === 'fallback' ? currentStage.value : 'concept')
+const groundedPoster = computed(() => props.spatialPreview && posterStage.value === 'concept' &&
+  (props.spatialActive ?? document.documentElement.dataset.theme !== 'light'))
+const groundedMobilePoster = posters['./assets/posters/descent-concept-mobile.webp']
+const posterUrl = computed(() => posters[`./assets/posters/${groundedPoster.value ? 'descent-concept' : posterStage.value}.webp`])
+const posterImage = ref<HTMLImageElement>()
+const posterState = ref<'pending' | 'decoded' | 'failed'>('pending')
+const fallbackNotice = computed(() => {
+  if (status.value !== 'fallback' || posterState.value === 'pending') return ''
+  return t(posterState.value === 'decoded' ? 'fallback' : 'fallbackText')
+})
 let scene: LabSceneController | undefined
 let sceneModule: Promise<typeof import('./LabSceneController')> | undefined
 let viewportObserver: IntersectionObserver | undefined
 let preloadObserver: IntersectionObserver | undefined
+let earlyObserver: IntersectionObserver | undefined
+let cancelIdle: (() => void) | undefined
+let earlyNearby = false
+let earlyAllowed = false
+let earlyMargin = 0
 let inViewport = false
 let nearby = false
 let loading = false
 let initializationFailed = false
 let unmounted = false
+
+const connection = props.spatialPreview
+  ? (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean; effectiveType?: string } }).connection
+  : undefined
+
+watch(posterUrl, () => { posterState.value = 'pending' }, { flush: 'sync' })
+
+function isCurrentPoster(image: HTMLImageElement) {
+  return image === posterImage.value && image.isConnected && image.getAttribute('src') === posterUrl.value
+}
+
+async function decodePoster(event: Event) {
+  const image = event.currentTarget as HTMLImageElement
+  try {
+    await image.decode()
+  } catch {
+    if (isCurrentPoster(image)) posterState.value = 'failed'
+    return
+  }
+  if (isCurrentPoster(image)) posterState.value = 'decoded'
+}
+
+function failPoster(event: Event) {
+  const image = event.currentTarget as HTMLImageElement
+  if (isCurrentPoster(image)) posterState.value = 'failed'
+}
 
 function setPlaying(event: MouseEvent) {
   scene?.setPlaying((event.currentTarget as HTMLButtonElement).dataset.action === 'play')
@@ -154,6 +206,9 @@ watch(staticNavigation, async () => {
   controls.value?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
 })
 
+watch(() => props.spatialActive, active => scene?.setSpatialActive(!!active))
+watch(() => props.criticalReady, scheduleVisibility)
+
 function setCover(left: number, right: number, insurance: boolean) {
   const element = lab.value
   if (!element) return
@@ -167,9 +222,57 @@ function setCover(left: number, right: number, insurance: boolean) {
   element.classList.toggle('has-insurance', insurance)
 }
 
+function canPrepareScene() {
+  return !document.hidden && (inViewport || ((nearby || (earlyNearby && earlyAllowed)) &&
+    (!props.spatialPreview || props.criticalReady)))
+}
+
+function scheduleVisibility() {
+  if (unmounted) return
+  const eligible = earlyNearby && props.criticalReady && !nearby && !inViewport && !document.hidden
+  if (!eligible) {
+    cancelIdle?.()
+    cancelIdle = undefined
+  } else if (!earlyAllowed && !cancelIdle) {
+    const prepare = () => {
+      cancelIdle = undefined
+      earlyAllowed = true
+      void updateVisibility()
+    }
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(prepare, { timeout: 400 })
+      cancelIdle = () => window.cancelIdleCallback(id)
+    } else {
+      const id = window.setTimeout(prepare, 0)
+      cancelIdle = () => window.clearTimeout(id)
+    }
+  }
+  void updateVisibility()
+}
+
+function observeApproach() {
+  if (!lab.value) return
+  const constrained = connection?.saveData || connection?.effectiveType?.includes('2g')
+  const ratio = connection?.effectiveType === '3g' ? 1.15 : 1.8
+  const margin = constrained ? 600 : Math.max(750, Math.min(2100, Math.round(window.innerHeight * ratio / 100) * 100))
+  if (margin === earlyMargin) return
+
+  earlyMargin = margin
+  earlyObserver?.disconnect()
+  earlyNearby = false
+  scheduleVisibility()
+  if (margin === 600) return
+
+  earlyObserver = new IntersectionObserver(([entry]) => {
+    earlyNearby = entry.isIntersecting
+    scheduleVisibility()
+  }, { rootMargin: `${margin}px 0px` })
+  earlyObserver.observe(lab.value)
+}
+
 async function updateVisibility() {
   const active = inViewport && !document.hidden
-  const canPrepare = (nearby || inViewport) && !document.hidden
+  const canPrepare = canPrepareScene()
   if (scene) {
     scene.setNearby(canPrepare)
     scene.setActive(active)
@@ -180,7 +283,7 @@ async function updateVisibility() {
   loading = true
   try {
     const { LabSceneController } = await (sceneModule ??= import('./LabSceneController'))
-    if (unmounted || (!nearby && !inViewport) || document.hidden || !canvasHost.value) return
+    if (unmounted || !canPrepareScene() || !canvasHost.value) return
 
     scene = LabSceneController.create(canvasHost.value, {
       playback: (nextIntent, nextReduced) => {
@@ -195,7 +298,7 @@ async function updateVisibility() {
       },
       cover: setCover,
       settled: () => { busy.value = false },
-    })
+    }, compositeBounds.value && { bounds: compositeBounds.value, active: !!props.spatialActive })
     scene.setNearby(true)
     scene.setActive(inViewport)
   } catch {
@@ -217,23 +320,32 @@ onMounted(() => {
   viewportObserver = new IntersectionObserver(([entry]) => {
     if (unmounted) return
     inViewport = entry.isIntersecting
-    void updateVisibility()
+    scheduleVisibility()
   })
   preloadObserver = new IntersectionObserver(([entry]) => {
     if (unmounted) return
     nearby = entry.isIntersecting
-    void updateVisibility()
+    scheduleVisibility()
   }, { rootMargin: '600px 0px' })
   viewportObserver.observe(lab.value)
   preloadObserver.observe(lab.value)
-  document.addEventListener('visibilitychange', updateVisibility)
+  if (props.spatialPreview) {
+    observeApproach()
+    window.addEventListener('resize', observeApproach)
+    connection?.addEventListener('change', observeApproach)
+  }
+  document.addEventListener('visibilitychange', scheduleVisibility)
 })
 
 onBeforeUnmount(() => {
   unmounted = true
   viewportObserver?.disconnect()
   preloadObserver?.disconnect()
-  document.removeEventListener('visibilitychange', updateVisibility)
+  earlyObserver?.disconnect()
+  cancelIdle?.()
+  window.removeEventListener('resize', observeApproach)
+  connection?.removeEventListener('change', observeApproach)
+  document.removeEventListener('visibilitychange', scheduleVisibility)
   scene?.dispose()
 })
 </script>
@@ -242,7 +354,6 @@ onBeforeUnmount(() => {
 .lab {
   --lab-graphite: #100f10;
   --lab-ivory: #f0eee7;
-  --lab-sand: #211d19;
   --lab-accent: #f58a53;
   --lab-basalt: #25231f;
   --lab-inset: max(var(--bd-gutter), (100% - var(--bd-width)) / 2);
@@ -311,12 +422,11 @@ onBeforeUnmount(() => {
 .has-insurance .lab-insurance { display: block; }
 
 .lab-canvas { visibility: hidden; }
+.lab-composite-bounds { position: absolute; inset: 0; }
 .is-ready .lab-canvas { visibility: visible; }
 
 .lab-poster {
-  display: grid;
-  place-items: center;
-  background: radial-gradient(ellipse at 50% 88%, var(--lab-sand), var(--lab-graphite) 70%);
+  visibility: hidden;
 
   img {
     position: absolute;
@@ -327,6 +437,8 @@ onBeforeUnmount(() => {
   }
 }
 
+.lab-poster.is-decoded { visibility: visible; }
+
 .is-ready .lab-poster {
   opacity: 0;
   transition: opacity 180ms ease-out;
@@ -334,39 +446,6 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .is-ready .lab-poster { transition: none; }
-}
-
-.lab-stone {
-  height: 80%;
-  max-width: 72%;
-  aspect-ratio: .49;
-  border-radius: 2% 2% 1% 1%;
-  background:
-    linear-gradient(104deg, #b39a83, transparent 7%, transparent 65%, #918477 65%, #aa7861),
-    linear-gradient(28deg, #cbbfb2, var(--lab-ivory) 69%, #dbd3c8);
-  box-shadow: 16px 17px 24px #0008;
-}
-
-.lab-poster[data-preview-stage='architecture'] .lab-stone {
-  background:
-    linear-gradient(to top, #80756b40 59%, var(--lab-accent) 60% 60.5%, transparent 61%),
-    linear-gradient(104deg, #afa092, var(--lab-ivory) 28%, #dbd3c8 68%, #8e7767 69%);
-}
-
-.lab-poster:is([data-preview-stage='implementation'], [data-preview-stage='refinement'], [data-preview-stage='delivery']) .lab-stone {
-  height: 72%;
-  clip-path: polygon(34% 3%, 61% 0, 75% 10%, 79% 26%, 68% 40%, 68% 47%, 93% 62%, 98% 71%,
-    73% 81%, 69% 91%, 88% 91%, 88% 100%, 12% 100%, 12% 91%, 31% 91%, 28% 81%, 1% 71%,
-    7% 62%, 32% 47%, 32% 40%, 24% 28%, 24% 14%);
-}
-
-.lab-poster[data-preview-stage='implementation'] .lab-stone {
-  clip-path: polygon(34% 3%, 61% 0, 75% 10%, 79% 26%, 68% 40%, 68% 47%, 95% 54%, 100% 100%,
-    0 100%, 0 57%, 32% 47%, 32% 40%, 24% 28%, 24% 14%);
-}
-
-.lab-poster[data-preview-stage='delivery'] .lab-stone {
-  background: linear-gradient(68deg, #a79585, var(--lab-ivory) 68%, #c3b3a3 92%);
 }
 
 .lab-narrative {

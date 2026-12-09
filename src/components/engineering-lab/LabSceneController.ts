@@ -22,6 +22,8 @@ import { adjacentStage, ExhibitionPlayer, type PlaybackIntent } from './Exhibiti
 import { BasaltGates } from './BasaltGates'
 import { finishBasalt, finishVolcanicSand } from './labMaterials'
 import { disposeLabTextures, loadLabTextures, type LabTextures } from './labTextures'
+import { LabCompositing } from './LabCompositing'
+import { LabWorld } from './LabWorld'
 
 const GRAPHITE = '#100f10'
 const SCAN_DURATION = 3000
@@ -73,17 +75,23 @@ export class LabSceneController {
   private width = 0
   private height = 0
   private pixelRatio = 0
+  private readonly compositing?: LabCompositing
+  private world?: LabWorld
+  private compositeObserver?: IntersectionObserver
+  private compositeVisible = false
+  private compositeFrame = false
 
-  static create(host: HTMLElement, events: SceneEvents) {
+  static create(host: HTMLElement, events: SceneEvents, spatial?: { bounds: HTMLElement; active: boolean }) {
     const canvas = document.createElement('canvas')
-    const context = canvas.getContext('webgl2', { alpha: false, antialias: true })
+    const alpha = !!spatial
+    const context = canvas.getContext('webgl2', { alpha, antialias: true })
     if (!context || context.isContextLost()) throw new Error('WebGL2 unavailable')
 
     let renderer: WebGLRenderer | undefined
     let controller: LabSceneController | undefined
     try {
-      renderer = new WebGLRenderer({ canvas, context, alpha: false, antialias: true })
-      controller = new LabSceneController(host, renderer, events)
+      renderer = new WebGLRenderer({ canvas, context, alpha, antialias: true })
+      controller = new LabSceneController(host, renderer, events, spatial)
       controller.initialize()
       void controller.loadAssets()
       return controller
@@ -102,10 +110,16 @@ export class LabSceneController {
     private readonly host: HTMLElement,
     private readonly renderer: WebGLRenderer,
     private readonly events: SceneEvents,
-  ) {}
+    spatial?: { bounds: HTMLElement; active: boolean },
+  ) {
+    if (spatial) {
+      this.compositing = new LabCompositing(host, spatial.bounds, renderer)
+      this.compositing.setActive(spatial.active)
+    }
+  }
 
   private initialize() {
-    this.scene.background = new Color(GRAPHITE)
+    this.scene.background = this.compositing ? this.compositing.background : new Color(GRAPHITE)
     this.scene.fog = new FogExp2(GRAPHITE, .084)
     this.ground.rotation.x = -Math.PI / 2
     this.ground.receiveShadow = true
@@ -135,10 +149,23 @@ export class LabSceneController {
     canvas.style.cssText = 'display: block; width: 100%; height: 100%;'
     canvas.addEventListener('webglcontextlost', this.handleContextLost)
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored)
-    this.host.append(canvas)
+    const { compositing } = this
+    const surface = compositing?.bounds ?? this.host
+    surface.append(canvas)
 
-    this.resizeObserver = new ResizeObserver(this.requestFrame)
+    this.resizeObserver = new ResizeObserver(this.handleLayout)
     this.resizeObserver.observe(this.host)
+    if (compositing) {
+      const page = this.host.closest('main')
+      if (page) this.resizeObserver.observe(page)
+      this.compositeObserver = new IntersectionObserver(([entry]) => {
+        this.compositeVisible = entry.isIntersecting
+        this.handleLayout()
+      })
+      this.compositeObserver.observe(compositing.bounds)
+      window.addEventListener('scroll', this.handleScroll, { passive: true })
+      window.addEventListener('resize', this.handleLayout)
+    }
     this.mobile.addEventListener('change', this.requestFrame)
     this.motion.addEventListener('change', this.handleMotionChange)
     this.notifyPlayback()
@@ -155,6 +182,12 @@ export class LabSceneController {
       prepareConcept(conceptModel, environment)
       finishBasalt(basaltModel, environment)
       finishVolcanicSand(this.ground.material, environment)
+      this.compositing?.attachGround(this.ground.material)
+      if (this.compositing) {
+        this.world = new LabWorld(basaltModel, environment, this.rim.position)
+        this.world.root.visible = this.compositing.active
+        this.scene.add(this.world.root)
+      }
       this.basalt.root.add(basaltModel)
       this.concept = conceptModel
       this.scene.add(conceptModel)
@@ -207,7 +240,28 @@ export class LabSceneController {
     this.active = active
     this.player.setVisible(active)
     if (!active) this.cancelFrame()
+    this.handleLayout()
+  }
+
+  setSpatialActive(active: boolean) {
+    if (!this.compositing || this.compositing.active === active) return
+    this.compositing.setActive(active)
+    this.scene.background = this.compositing.background
+    if (this.world) this.world.root.visible = active
+    this.compositeFrame = this.compositeVisible
     this.requestFrame()
+  }
+
+  private handleLayout = () => {
+    if (this.compositing?.active) {
+      this.compositing.invalidate()
+      this.compositeFrame = this.compositeVisible
+    }
+    this.requestFrame()
+  }
+
+  private handleScroll = () => {
+    if (this.compositing?.active && this.compositeVisible) this.handleLayout()
   }
 
   setPlaying(playing: boolean) {
@@ -270,7 +324,7 @@ export class LabSceneController {
 
   private requestFrame = () => {
     if (this.concept && (this.sculpture || this.director.currentStage === 'concept') &&
-        (this.active || this.preparing) && !document.hidden &&
+        (this.active || this.preparing || this.compositeFrame) && !document.hidden &&
         !this.disposed && !this.contextLost && this.frameId === undefined) {
       this.frameId = requestAnimationFrame(this.render)
     }
@@ -285,7 +339,9 @@ export class LabSceneController {
 
   private render = (time: number) => {
     this.frameId = undefined
-    if (!this.concept || (!this.active && !this.preparing) || document.hidden || this.disposed || this.contextLost) return
+    const compositeFrame = this.compositeFrame
+    this.compositeFrame = false
+    if (!this.concept || (!this.active && !this.preparing && !compositeFrame) || document.hidden || this.disposed || this.contextLost) return
 
     const width = this.host.clientWidth
     const height = this.host.clientHeight
@@ -300,10 +356,11 @@ export class LabSceneController {
         this.width = width
         this.height = height
         this.pixelRatio = pixelRatio
-        this.renderer.setDrawingBufferSize(width, height, pixelRatio)
+        if (!this.compositing) this.renderer.setDrawingBufferSize(width, height, pixelRatio)
         this.camera.aspect = width / height
         this.camera.updateProjectionMatrix()
       }
+      this.compositing?.size(width, height, pixelRatio)
 
       if (!this.ready && !this.restoreAttempted && !this.prepareOpeningPrograms()) {
         this.requestFrame()
@@ -315,7 +372,9 @@ export class LabSceneController {
       this.lastTime = this.active ? time : undefined
       const idleOrbit = this.active && !reduced && !this.idlePaused && this.player.intent === 'awaiting-start'
       const playing = !reduced && this.ready && this.player.running
-      if (!reduced && !this.idlePaused) this.director.advance(delta, playing, idleOrbit)
+      if (!reduced && !this.idlePaused && (!compositeFrame || this.active || this.preparing)) {
+        this.director.advance(delta, playing, idleOrbit)
+      }
       const cover = this.director.positionCamera(this.camera)
       this.events.cover(cover.left, cover.right, cover.insurance)
       const commit = this.director.takeCommit(this.camera)
@@ -339,7 +398,9 @@ export class LabSceneController {
         }
         if (this.programsLinked()) this.warmNextStage()
       }
-      this.renderer.render(this.scene, this.camera)
+      if (!this.ready || !this.compositing || this.active || compositeFrame || this.compositeVisible) {
+        this.renderer.render(this.scene, this.compositing?.camera(this.camera) ?? this.camera)
+      }
       if (this.renderer.getContext().isContextLost()) return
       if (!this.ready) {
         this.ready = true
@@ -366,6 +427,7 @@ export class LabSceneController {
       for (const root of [this.concept, this.basalt.root, this.ground]) {
         this.renderer.compile(root, this.camera, this.scene)
       }
+      if (this.world?.root.visible) this.renderer.compile(this.world.root, this.camera, this.scene)
       this.openingCompiled = true
     }
     return this.programsLinked()
@@ -446,6 +508,11 @@ export class LabSceneController {
     this.disposed = true
     this.cancelFrame()
     this.resizeObserver?.disconnect()
+    this.compositeObserver?.disconnect()
+    if (this.compositing) {
+      window.removeEventListener('scroll', this.handleScroll)
+      window.removeEventListener('resize', this.handleLayout)
+    }
     this.mobile.removeEventListener('change', this.requestFrame)
     this.motion.removeEventListener('change', this.handleMotionChange)
     this.resolution?.removeEventListener('change', this.watchResolution)
@@ -455,6 +522,7 @@ export class LabSceneController {
     canvas.removeEventListener('webglcontextrestored', this.handleContextRestored)
     this.assetRequest.abort()
     this.sculpture?.dispose()
+    this.world?.dispose()
     disposeModels(Object.values(this.models))
     this.ground.geometry.dispose()
     this.ground.material.dispose()
