@@ -34,10 +34,8 @@
               class="signature-mark"
               aria-hidden="true"
               @animationend.self="signatureState = 'settled'"
-            >
-              <span class="signature-piece signature-a"></span>
-              <span class="signature-piece signature-b"></span>
-            </div>
+              v-html="humanCore"
+            ></div>
             <figcaption class="bd-mono">{{ copy('signature') }}</figcaption>
           </figure>
         </div>
@@ -85,7 +83,7 @@
         <div class="footer-line">
           <p>© {{ year }} <span lang="en">{{ personalInfo.name }}</span></p>
           <p class="footer-brand bd-mono" lang="en">Human × Engineering</p>
-          <RouterLink class="back-to-top" to="#top" aria-current-value="false">
+          <RouterLink class="back-to-top" :to="sectionLink('#top')" aria-current-value="false">
             {{ copy('backToTop') }} <ArrowUp v-bind="icon" />
           </RouterLink>
         </div>
@@ -100,6 +98,8 @@ import { useI18n } from 'vue-i18n'
 import { ArrowDown, ArrowUp, ArrowUpRight } from 'lucide-vue-next'
 import { portfolioData } from '@/data/portfolioData'
 import { getCvFilename, getCvUrl } from '@/utils/cv'
+import { useSectionLink } from '@/composables/useSectionLink'
+import humanCore from '@/assets/brand/ab-human-core.svg?raw'
 
 const { t, locale } = useI18n()
 const { personalInfo } = portfolioData
@@ -116,6 +116,7 @@ const resumes = [
 const icon = { size: 14, strokeWidth: 1.5, 'aria-hidden': true }
 const year = new Date().getFullYear()
 
+const sectionLink = useSectionLink()
 const signatureMark = ref<HTMLElement>()
 const signatureState = ref<'waiting' | 'assembling' | 'settled'>('settled')
 let observer: IntersectionObserver | undefined
@@ -253,7 +254,6 @@ a {
 .link-group svg { color: var(--bd-accent); }
 
 .signature {
-  --signature-image: url('/between-dimensions/logo-dark.svg');
   position: absolute;
   z-index: -1;
   inset: 11% 0 12% auto;
@@ -279,33 +279,25 @@ a {
   }
 }
 
-html[data-theme='light'] .signature {
-  --signature-image: url('/between-dimensions/logo-light.svg');
-}
-
 .signature-mark {
   position: relative;
+  display: grid;
+  place-items: center;
   width: min(100%, 420px);
   aspect-ratio: 145 / 104;
   opacity: .15;
+
+  :deep(svg) { display: block; width: 100%; height: auto; }
+
+  :deep(.a), :deep(.core) { --assembly-offset: -22px; }
+  :deep(.b) {
+    --assembly-offset: 22px;
+    --assembly-delay: .12s;
+  }
 }
 
-.signature-piece {
-  position: absolute;
-  inset: 0;
-  background: var(--signature-image) center / contain no-repeat;
-}
-
-// Split along the negative space between the A (including its dot) and B.
-.signature-a {
-  clip-path: polygon(0 0, 49% 0, 50% 42%, 53% 56%, 60% 71%, 65% 86%, 65% 100%, 0 100%);
-  --assembly-offset: -22px;
-}
-
-.signature-b {
-  clip-path: polygon(49% 0, 100% 0, 100% 100%, 65% 100%, 65% 86%, 60% 71%, 53% 56%, 50% 42%);
-  --assembly-offset: 22px;
-  --assembly-delay: .12s;
+html[data-theme='light'] .signature-mark {
+  :deep(.piece), :deep(.core) { fill: #121210; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -317,7 +309,9 @@ html[data-theme='light'] .signature {
   .assembling {
     &::before { animation: signature-afterglow 1.25s ease-in-out both; }
     .signature-mark { animation: signature-reveal 1.25s ease-out both; }
-    .signature-piece { animation: signature-assemble .85s cubic-bezier(.2, .7, .25, 1) var(--assembly-delay, 0s) both; }
+    .signature-mark :deep(.piece), .signature-mark :deep(.core) {
+      animation: signature-assemble .85s cubic-bezier(.2, .7, .25, 1) var(--assembly-delay, 0s) both;
+    }
   }
 }
 

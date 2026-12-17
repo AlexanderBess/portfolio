@@ -8,7 +8,10 @@
     <link rel="preload" as="font" type="font/woff2" href="%BASE_URL%between-dimensions/inter.woff2" crossorigin />
     <meta name="theme-color" content="#121210" />
     <script>
-      const theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'
+      let theme = 'dark'
+      try {
+        if (localStorage.getItem('theme') === 'light') theme = 'light'
+      } catch {}
       document.documentElement.dataset.theme = theme
       document.documentElement.classList.toggle('dark', theme === 'dark')
       document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#121210' : '#f0eee7'
@@ -47,9 +50,8 @@
     <meta name="twitter:image" content="https://alex-bes.vercel.app/og-image.png" />
 
     <!-- Icons -->
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+    <link rel="icon" type="image/svg+xml" href="/src/assets/brand/ab-human-core.svg" />
+    <link rel="icon" type="image/svg+xml" href="/src/assets/brand/ab-graphite.svg" media="(prefers-color-scheme: light)" />
 
     <!-- Structured data -->
     <script type="application/ld+json">

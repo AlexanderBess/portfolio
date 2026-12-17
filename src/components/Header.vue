@@ -98,6 +98,8 @@ import { Download } from 'lucide-vue-next'
 import { useSectionLink } from '@/composables/useSectionLink'
 import { portfolioData } from '@/data/portfolioData'
 import { getCvFilename, getCvUrl } from '@/utils/cv'
+import humanCore from '@/assets/brand/ab-human-core.svg'
+import graphite from '@/assets/brand/ab-graphite.svg'
 
 const { t, locale } = useI18n()
 const sectionLink = useSectionLink()
@@ -110,9 +112,7 @@ const navigation = [
 const cvUrl = computed(() => getCvUrl(locale.value))
 const cvFilename = computed(() => getCvFilename(locale.value))
 const isLight = ref(document.documentElement.dataset.theme === 'light')
-const logo = computed(() =>
-  `${import.meta.env.BASE_URL}between-dimensions/logo-${isLight.value ? 'light' : 'dark'}.svg`,
-)
+const logo = computed(() => isLight.value ? graphite : humanCore)
 
 const scrolled = ref(false)
 const menuOpen = ref(false)
@@ -207,6 +207,7 @@ onBeforeUnmount(() => {
   flex: none;
   width: 54px;
   height: 43px;
+  object-fit: contain;
 }
 
 .wordmark { display: grid; gap: 4px; }
