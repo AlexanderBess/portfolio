@@ -22,7 +22,7 @@
     </div>
   </div>
 
-  <details ref="tuner" class="descent-tuner" @keydown.esc="closeTuner(true)">
+  <details v-if="tunerEnabled" ref="tuner" class="descent-tuner" @keydown.esc="closeTuner(true)">
     <summary>{{ t('title') }}</summary>
     <div class="descent-controls">
       <p class="descent-light-note">{{ t('lightNote') }}</p>
@@ -60,6 +60,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { descentDefaults, effectKeys, levelKeys, readDescentConfig, saveDescentConfig } from './descentConfig'
 
 const { t } = useI18n({
@@ -93,7 +94,9 @@ const sections = ['home', 'work', 'capabilities', 'about', 'experience', 'engine
 const world = ref<HTMLElement>()
 const tuner = ref<HTMLDetailsElement>()
 const manualJson = ref<HTMLTextAreaElement>()
-const config = ref(readDescentConfig())
+const route = useRoute()
+const tunerEnabled = computed(() => import.meta.env.DEV && route.query.lab === '1' && route.query.descent === '1' && route.query.tuner === '1')
+const config = ref(tunerEnabled.value ? readDescentConfig() : structuredClone(descentDefaults))
 const emit = defineEmits<{ environment: [enabled: boolean] }>()
 const dark = ref(document.documentElement.dataset.theme !== 'light')
 const hidden = ref(document.hidden)
@@ -108,7 +111,10 @@ let sizeObserver: ResizeObserver | undefined
 let childObserver: MutationObserver | undefined
 let themeObserver: MutationObserver | undefined
 
-watch(json, () => saveDescentConfig(config.value))
+watch(tunerEnabled, enabled => {
+  config.value = enabled ? readDescentConfig() : structuredClone(descentDefaults)
+})
+watch(json, () => { if (tunerEnabled.value) saveDescentConfig(config.value) })
 watch(() => config.value.enabled && dark.value, active => emit('environment', active), { immediate: true })
 
 function reset() {

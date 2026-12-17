@@ -1,26 +1,24 @@
 (() => {
+  const entry = document.currentScript.dataset.entry
   const loader = document.getElementById('signature-loader')
   const recovery = document.getElementById('signature-recovery')
+  const retry = recovery.querySelector('button')
   const app = document.getElementById('app')
-  const skip = loader.querySelector('button')
+  const status = loader.querySelector('[role="status"]')
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const waiting = new AbortController()
   // Leave a rendering opportunity between callbacks before the scene can create its context.
   const paint = new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   const copy = {
     en: {
-      intro: 'The entrance',
-      bottom: 'Built with purpose.',
-      skip: 'Continue to portfolio ↗',
-      phase: ['Preparing portfolio', 'Preparing environment', 'Ready'],
+      phase: 'Preparing portfolio',
+      environment: 'Preparing environment',
       failure: 'The portfolio could not start.',
       retry: 'Reload page',
     },
     ru: {
-      intro: 'Начало путешествия',
-      bottom: 'Создано со смыслом.',
-      skip: 'Перейти к портфолио ↗',
-      phase: ['Подготовка портфолио', 'Подготовка пространства', 'Готово'],
+      phase: 'Подготовка портфолио',
+      environment: 'Подготовка пространства',
       failure: 'Не удалось открыть портфолио.',
       retry: 'Перезагрузить страницу',
     },
@@ -31,43 +29,38 @@
   } catch {}
   document.documentElement.lang = locale
   for (const element of document.querySelectorAll('#signature-loader [data-label], #signature-recovery [data-label]')) {
-    const label = element.dataset.label
-    element.textContent = label === 'phase' ? copy[locale].phase[0] : copy[locale][label]
+    element.textContent = copy[locale][element.dataset.label]
   }
 
+  let homeMounted = false
   let portfolioReady = false
-  let labReady = false
-  let labFallback = false
-  let released = false
+  let labState
+  let finished = false
 
-  function setPhase(phase) {
-    loader.dataset.phase = phase
-    loader.querySelector('[data-label="phase"]').textContent = copy[locale].phase[phase]
-    loader.querySelector('[data-count]').textContent = `0${phase + 1} / 03`
-  }
-
-  function release(immediate = false) {
-    if (released) return
-    released = true
-    const restoreFocus = loader.contains(document.activeElement)
+  function finish() {
+    finished = true
     clearTimeout(budget)
-    clearTimeout(watchdog)
-    window.removeEventListener('error', onModuleError, true)
     window.removeEventListener('hashchange', stopWaiting)
     waiting.abort()
-    app.inert = false
     loader.inert = true
+  }
+
+  function release() {
+    finish()
+    app.inert = false
     loader.classList.add('leaving')
-    if (immediate || reducedMotion.matches) loader.hidden = true
+    if (reducedMotion.matches) loader.hidden = true
     else setTimeout(() => { loader.hidden = true }, 420)
-    if (restoreFocus) document.getElementById('top')?.focus({ preventScroll: true })
   }
 
   function update() {
-    if (released || !portfolioReady) return
-    if (labReady) setPhase(2)
-    if (labReady || labFallback || waiting.signal.aborted) release()
-    else setPhase(1)
+    if (finished || !portfolioReady) return
+    if (labState === 'ready') loader.dataset.phase = '2'
+    if (labState || waiting.signal.aborted) release()
+    else {
+      loader.dataset.phase = '1'
+      status.textContent = copy[locale].environment
+    }
   }
 
   function stopWaiting() {
@@ -75,38 +68,35 @@
     update()
   }
 
-  function recover() {
-    release(true)
-    recovery.hidden = false
-  }
-
-  function onModuleError(event) {
-    if (event.target instanceof HTMLScriptElement && event.target.type === 'module' &&
-        new URL(event.target.src).pathname.endsWith('/src/main.ts')) recover()
-  }
-
   const budget = setTimeout(stopWaiting, 2500)
-  const watchdog = setTimeout(recover, 10000)
-  window.addEventListener('error', onModuleError, true)
   window.addEventListener('hashchange', stopWaiting)
-  skip.addEventListener('click', stopWaiting)
-  recovery.querySelector('button').addEventListener('click', () => location.reload())
+  retry.addEventListener('click', () => location.reload())
   if (location.hash) stopWaiting()
 
   window.signatureLoader = {
     paint,
     waiting: waiting.signal,
-    portfolioMounted() {
-      portfolioReady = true
-      recovery.hidden = true
-      update()
-    },
+    portfolioMounted() { homeMounted = true },
     labSettled(state) {
-      labReady = state === 'ready'
-      labFallback = state === 'fallback'
+      labState = state
       update()
     },
   }
   app.inert = true
   loader.hidden = false
+
+  // A pending import can still succeed. Recovery follows a failed import or mount.
+  import(entry).then(async ({ previewReady }) => {
+    await previewReady
+    if (!homeMounted) throw new Error('The initial portfolio view did not mount.')
+  }).then(() => {
+    portfolioReady = true
+    update()
+  }, error => {
+    console.error('Portfolio startup failed', error)
+    finish()
+    loader.hidden = true
+    recovery.hidden = false
+    retry.focus()
+  })
 })()

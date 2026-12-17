@@ -1,4 +1,4 @@
-import { createApp } from 'vue'
+import { createApp, nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
 import Home from './views/Home.vue'
@@ -36,3 +36,8 @@ app.use(router)
 app.use(i18n)
 app.directive('reveal', vReveal)
 app.mount('#app')
+
+// The Descent bootstrap checks the Home mount after the initial route renders.
+export const previewReady = import.meta.env.DEV && window.signatureLoader
+  ? router.isReady().then(() => nextTick())
+  : undefined

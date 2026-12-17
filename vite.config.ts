@@ -20,8 +20,8 @@ function signatureLoader(): Plugin {
         const markup = read('preview/signatureLoader.html')
           .replace('<!-- human-core -->', () => read('assets/brand/ab-human-core.svg'))
         return {
-          html: html.replace('<div id="app"></div>', () => `<div id="app"></div>${markup}
-            <script>${read('preview/signatureLoader.js')}</script>`),
+          html: html.replace('<script type="module" src="/src/main.ts"></script>', () => `${markup}
+            <script data-entry="${server.config.base}src/main.ts">${read('preview/signatureLoader.js')}</script>`),
           tags: [{ tag: 'style', children: read('preview/signatureLoader.css'), injectTo: 'head' }],
         }
       },

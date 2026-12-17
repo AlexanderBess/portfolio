@@ -1,5 +1,5 @@
 <template>
-  <header class="header-shell bd-surface" :class="{ scrolled }">
+  <header class="header-shell bd-surface" :class="{ scrolled, 'descent-preview': descent }">
     <div class="header-frame">
       <div class="header-bar bd-wrap">
         <RouterLink class="brand" :to="sectionLink('#top')" aria-current-value="false" :aria-label="t('betweenDimensions.header.home', { name })">
@@ -94,14 +94,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { Download } from 'lucide-vue-next'
-import { useSectionLink } from '@/composables/useSectionLink'
+import { isDescentPreview, useSectionLink } from '@/composables/useSectionLink'
 import { portfolioData } from '@/data/portfolioData'
 import { getCvFilename, getCvUrl } from '@/utils/cv'
 import humanCore from '@/assets/brand/ab-human-core.svg'
 import graphite from '@/assets/brand/ab-graphite.svg'
 
 const { t, locale } = useI18n()
+const route = useRoute()
+const descent = computed(() => isDescentPreview(route.query))
 const sectionLink = useSectionLink()
 const { name } = portfolioData.personalInfo
 const navigation = [
@@ -253,6 +256,10 @@ onBeforeUnmount(() => {
   width: min(100% - 48px, 1100px);
 }
 .scrolled .wordmark small { display: none; }
+
+/* The bar widens immediately at the top, so clear its floating paint in the same frame. */
+.descent-preview:not(.scrolled) { transition-property: color; }
+.descent-preview:not(.scrolled) .header-bar { transition-property: height; }
 
 @media (max-width: 1100px) {
   .header-bar { gap: 15px; }
