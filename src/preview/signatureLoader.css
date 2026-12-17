@@ -55,10 +55,8 @@
   gap: 5px;
 }
 .signature-track span { height: 2px; background: #3c3530; overflow: hidden; }
-#signature-loader[data-phase="1"] .signature-track span:first-child,
 #signature-loader[data-phase="2"] .signature-track span { background: #f58a53; }
-#signature-loader[data-phase="0"] .signature-track span:first-child::after,
-#signature-loader[data-phase="1"] .signature-track span:nth-child(2)::after {
+#signature-loader[data-phase="0"] .signature-track span:first-child::after {
   content: '';
   display: block;
   height: 100%;

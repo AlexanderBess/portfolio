@@ -124,13 +124,11 @@ const props = withDefaults(defineProps<{
   spatialPreview?: boolean
   spatialActive?: boolean
   criticalReady?: boolean
-  startupPreparation?: boolean
 }>(), {
   spatialActive: undefined,
 })
 const emit = defineEmits<{
   labMounted: [section: HTMLElement]
-  labSettled: [state: 'ready' | 'fallback']
 }>()
 const controls = ref<HTMLDivElement | null>(null)
 const canvasHost = ref<HTMLDivElement | null>(null)
@@ -219,11 +217,6 @@ watch(staticNavigation, async () => {
 
 watch(() => props.spatialActive, active => scene?.setSpatialActive(!!active))
 watch(() => props.criticalReady, scheduleVisibility)
-watch(() => props.startupPreparation, scheduleVisibility)
-watch([status, playbackReady], ([nextStatus, canBegin]) => {
-  if (nextStatus === 'fallback') emit('labSettled', 'fallback')
-  else if (nextStatus === 'ready' && canBegin) emit('labSettled', 'ready')
-}, { flush: 'post' })
 
 function setCover(left: number, right: number, insurance: boolean) {
   const element = lab.value
@@ -239,13 +232,13 @@ function setCover(left: number, right: number, insurance: boolean) {
 }
 
 function canPrepareScene() {
-  return !document.hidden && (inViewport || ((nearby || ((earlyNearby || props.startupPreparation) && earlyAllowed)) &&
+  return !document.hidden && (inViewport || ((nearby || (earlyNearby && earlyAllowed)) &&
     (!props.spatialPreview || props.criticalReady)))
 }
 
 function scheduleVisibility() {
   if (unmounted) return
-  const eligible = (earlyNearby || props.startupPreparation) && props.criticalReady && !nearby && !inViewport && !document.hidden
+  const eligible = earlyNearby && props.criticalReady && !nearby && !inViewport && !document.hidden
   if (!eligible) {
     cancelIdle?.()
     cancelIdle = undefined

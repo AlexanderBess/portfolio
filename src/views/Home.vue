@@ -6,8 +6,7 @@
     <AboutSection />
     <EngineeringLab v-if="EngineeringLab && route.query.lab === '1'" :key="String(descent)"
       :spatial-preview="descent" :spatial-active="descent ? descentEnabled : false" :critical-ready="criticalReady"
-      :startup-preparation="startupPreparation && descent"
-      @lab-settled="loader?.labSettled($event)" @lab-mounted="restorePreviewAnchor" />
+      @lab-mounted="restorePreviewAnchor" />
     <ContactSection />
     <DescentEnvironment v-if="DescentEnvironment && descent" @environment="descentEnabled = $event" />
   </div>
@@ -28,24 +27,16 @@ const descent = computed(() => isDescentPreview(route.query))
 const descentEnabled = ref<boolean>()
 const criticalReady = ref(false)
 const loader = import.meta.env.DEV && descent.value ? window.signatureLoader : undefined
-const startupPreparation = ref(!!loader && !loader.waiting.aborted)
 const entryAnchor = descent.value && ['#engineering-lab', '#contact'].includes(route.hash) ? route.hash : ''
 const anchorNavigation = entryAnchor ? new AbortController() : undefined
 const EngineeringLab = import.meta.env.DEV
-  ? defineAsyncComponent(() => import('../components/engineering-lab/EngineeringLab.vue').catch(error => {
-    loader?.labSettled('fallback')
-    throw error
-  }))
+  ? defineAsyncComponent(() => import('../components/engineering-lab/EngineeringLab.vue'))
   : null
 const DescentEnvironment = import.meta.env.DEV
   ? defineAsyncComponent(() => import('../components/descent/DescentEnvironment.vue'))
   : null
 
 watch(descent, enabled => { if (!enabled) descentEnabled.value = undefined })
-
-function stopStartupPreparation() {
-  startupPreparation.value = false
-}
 
 function restorePreviewAnchor(section: HTMLElement) {
   if (!anchorNavigation || anchorNavigation.signal.aborted || !descent.value || route.hash !== entryAnchor) return
@@ -68,13 +59,10 @@ onMounted(() => {
       window.addEventListener(event, () => anchorNavigation.abort(), { passive: true, signal: anchorNavigation.signal })
     }
   }
-  loader?.waiting.addEventListener('abort', stopStartupPreparation, { once: true })
-  if (loader?.waiting.aborted) stopStartupPreparation()
   loader?.portfolioMounted()
 })
 onBeforeUnmount(() => {
   anchorNavigation?.abort()
-  loader?.waiting.removeEventListener('abort', stopStartupPreparation)
 })
 
 async function settleCriticalContent() {
