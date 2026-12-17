@@ -18,5 +18,12 @@ import InteractiveGridBg from './components/InteractiveGridBg.vue'
 </script>
 
 <style scoped>
-.portfolio { min-height: 100vh; }
+.portfolio {
+  --portfolio-header-height: 96px;
+  min-height: 100vh;
+}
+
+@media (max-width: 760px) {
+  .portfolio { --portfolio-header-height: 69px; }
+}
 </style>

@@ -39,8 +39,8 @@
   loader.hidden = false
 
   // A pending import can still succeed. Recovery follows a failed import or mount.
-  import(entry).then(async ({ previewReady }) => {
-    await previewReady
+  import(entry).then(async ({ portfolioReady }) => {
+    await portfolioReady
     if (!homeMounted) throw new Error('The initial portfolio view did not mount.')
   }).then(() => {
     app.inert = false

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,20 +7,23 @@
     <link rel="preload" as="image" href="%BASE_URL%between-dimensions/portrait-main.webp" media="(width > 480px)" fetchpriority="high" />
     <link rel="preload" as="font" type="font/woff2" href="%BASE_URL%between-dimensions/inter.woff2" crossorigin />
     <meta name="theme-color" content="#121210" />
+    <style>html[data-theme="dark"] { background: #121210; color-scheme: dark; }</style>
     <script>
-      let theme = 'dark'
-      try {
-        if (localStorage.getItem('theme') === 'light') theme = 'light'
-      } catch {}
-      document.documentElement.dataset.theme = theme
-      document.documentElement.classList.toggle('dark', theme === 'dark')
-      document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#121210' : '#f0eee7'
+      if ('%DEV%' === 'true') {
+        try {
+          if (localStorage.getItem('theme') === 'light') {
+            document.documentElement.dataset.theme = 'light'
+            document.documentElement.classList.remove('dark')
+            document.querySelector('meta[name="theme-color"]').content = '#f0eee7'
+          }
+        } catch {}
+      }
     </script>
 
-    <title>Alex Bessmelcev — Senior Frontend Engineer</title>
+    <title>Alex Bessmelcev — Independent Product Engineer</title>
     <meta
       name="description"
-      content="Senior Frontend Engineer with 6+ years of experience: Vue.js, Nuxt, React, Next.js, TypeScript, Three.js. High-load web apps, P2P platforms, performance optimization and AI-assisted development."
+      content="Independent product engineer building web applications, developing existing products and turning ideas into working MVPs."
     />
     <meta name="author" content="Alex Bessmelcev" />
     <link rel="canonical" href="https://alex-bes.vercel.app/" />
@@ -28,10 +31,10 @@
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Alex Bessmelcev — Portfolio" />
-    <meta property="og:title" content="Alex Bessmelcev — Senior Frontend Engineer" />
+    <meta property="og:title" content="Alex Bessmelcev — Independent Product Engineer" />
     <meta
       property="og:description"
-      content="Vue.js, React, TypeScript & Three.js expert. High-load web apps, P2P platforms and robust frontend architecture."
+      content="Independent product engineer building web applications, developing existing products and turning ideas into working MVPs."
     />
     <meta property="og:url" content="https://alex-bes.vercel.app/" />
     <meta property="og:image" content="https://alex-bes.vercel.app/og-image.png" />
@@ -42,10 +45,10 @@
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Alex Bessmelcev — Senior Frontend Engineer" />
+    <meta name="twitter:title" content="Alex Bessmelcev — Independent Product Engineer" />
     <meta
       name="twitter:description"
-      content="Vue.js, React, TypeScript & Three.js expert. High-load web apps, P2P platforms and robust frontend architecture."
+      content="Independent product engineer building web applications, developing existing products and turning ideas into working MVPs."
     />
     <meta name="twitter:image" content="https://alex-bes.vercel.app/og-image.png" />
 
@@ -59,7 +62,7 @@
         "@context": "https://schema.org",
         "@type": "Person",
         "name": "Alex Bessmelcev",
-        "jobTitle": "Senior Frontend Engineer",
+        "jobTitle": "Independent Product Engineer",
         "url": "https://alex-bes.vercel.app/",
         "email": "mailto:alexbessmelcev@gmail.com",
         "sameAs": [

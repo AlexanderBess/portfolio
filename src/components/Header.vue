@@ -27,6 +27,7 @@
           </button>
 
           <button
+            v-if="showThemeSwitch"
             type="button"
             class="theme-toggle"
             :aria-label="t('betweenDimensions.header.lightTheme')"
@@ -96,7 +97,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { Download } from 'lucide-vue-next'
-import { isDescentPreview, useSectionLink } from '@/composables/useSectionLink'
+import { isDescentEnabled, useSectionLink } from '@/composables/useSectionLink'
 import { portfolioData } from '@/data/portfolioData'
 import { getCvFilename, getCvUrl } from '@/utils/cv'
 import humanCore from '@/assets/brand/ab-human-core.svg'
@@ -104,7 +105,7 @@ import graphite from '@/assets/brand/ab-graphite.svg'
 
 const { t, locale } = useI18n()
 const route = useRoute()
-const descent = computed(() => isDescentPreview(route.query))
+const descent = computed(() => isDescentEnabled(route.query))
 const sectionLink = useSectionLink()
 const { name } = portfolioData.personalInfo
 const navigation = [
@@ -114,6 +115,7 @@ const navigation = [
 ]
 const cvUrl = computed(() => getCvUrl(locale.value))
 const cvFilename = computed(() => getCvFilename(locale.value))
+const showThemeSwitch = import.meta.env.DEV
 const isLight = ref(document.documentElement.dataset.theme === 'light')
 const logo = computed(() => isLight.value ? graphite : humanCore)
 
@@ -178,7 +180,7 @@ onBeforeUnmount(() => {
   position: sticky;
   top: 0;
   z-index: 20;
-  height: 96px;
+  height: var(--portfolio-header-height);
   pointer-events: none;
 }
 
@@ -275,7 +277,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 760px) {
-  .header-shell { height: 69px; }
   .header-frame { padding-top: 4px; }
   .header-bar { display: flex; justify-content: space-between; height: 65px; gap: 8px; }
   .brand { gap: 7px; }

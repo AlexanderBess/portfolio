@@ -1,19 +1,25 @@
 html:not([data-theme='light']) .descent-host:has(> .descent-world[data-enabled]) {
   position: relative;
   isolation: isolate;
-  background: #111111;
 }
 
+html:not([data-theme='light']) #top:has(.descent-world[data-enabled]) > .header-shell:not(.scrolled),
 html:not([data-theme='light']) .descent-host:has(> .descent-world[data-enabled]) > .bd-surface {
   background: transparent;
+}
+
+html:not([data-theme='light']) .descent-host:has(> .descent-world[data-enabled]) .contact-index {
+  color: var(--bd-text);
 }
 
 .descent-world {
   position: absolute;
   inset: 0;
+  inset-block-start: calc(-1 * var(--portfolio-header-height));
   z-index: -2;
   overflow: clip;
   pointer-events: none;
+  background: #111111;
   --descent-warmth: 177 115 75;
   --descent-haze: 111 105 98;
 }
@@ -26,7 +32,8 @@ html[data-theme='light'] .descent-world {
 .descent-zone {
   position: absolute;
   inset-inline: 0;
-  inset-block-start: calc(var(--zone-top) - var(--zone-overlap));
+  /* Keep the zones aligned with their sections as the world extends behind the Header. */
+  inset-block-start: calc(var(--portfolio-header-height) + var(--zone-top) - var(--zone-overlap));
   block-size: calc(var(--zone-height) + 2 * var(--zone-overlap));
   view-timeline-name: --descent-zone;
   --zone-overlap: min(20svh, var(--zone-height) * .18);
@@ -299,59 +306,4 @@ html[data-theme='light'] .descent-world {
   [data-zone='capabilities'] .descent-forms i:nth-child(3) { display: none; }
   [data-zone='landscape'] .descent-forms i:first-child { inline-size: 49vw; }
   [data-zone='landscape'] .descent-forms i:nth-child(2) { inline-size: 41vw; }
-}
-
-.descent-tuner {
-  position: fixed;
-  inset-block-start: 104px;
-  inset-inline-end: .75rem;
-  z-index: 19;
-  inline-size: max-content;
-  max-inline-size: calc(100% - 1.5rem);
-  color: #f0eee7;
-  background: #171615;
-  border: 1px solid #8c7869;
-  border-radius: .35rem;
-  font: .8125rem/1.4 var(--bd-sans);
-  color-scheme: dark;
-  accent-color: #f58a53;
-}
-
-.descent-tuner summary { padding: .55rem .75rem; cursor: pointer; }
-.descent-tuner :focus-visible { outline: 2px solid #f58a53; outline-offset: 2px; }
-
-.descent-controls {
-  display: grid;
-  gap: .48rem;
-  inline-size: min(19rem, calc(100vw - 1.65rem));
-  max-block-size: calc(100dvh - 158px);
-  overflow-y: auto;
-  padding: .55rem .75rem .75rem;
-  border-block-start: 1px solid #5b5148;
-}
-
-.descent-light-note { display: none; color: #e1c1ab; }
-html[data-theme='light'] .descent-light-note { display: block; }
-.descent-controls fieldset { display: grid; gap: .3rem; }
-.descent-controls legend { margin-block-end: .25rem; color: #e1c1ab; }
-.descent-controls label { cursor: pointer; }
-.descent-slider { display: grid; grid-template-columns: 1fr auto; }
-.descent-slider input { grid-column: 1 / -1; inline-size: 100%; }
-.descent-jump { display: grid; gap: .25rem; }
-.descent-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
-
-.descent-controls :is(button, select, textarea) {
-  min-block-size: 32px;
-  padding: .2rem .4rem;
-  color: inherit;
-  background: #272421;
-  border: 1px solid #8c7869;
-  border-radius: .2rem;
-}
-
-.descent-controls textarea { inline-size: 100%; min-block-size: 5rem; }
-
-@media (max-width: 760px) {
-  .descent-tuner { inset-block-start: 82px; }
-  .descent-controls { max-block-size: calc(100dvh - 136px); }
 }

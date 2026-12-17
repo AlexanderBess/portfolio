@@ -3,7 +3,7 @@
     <div class="bd-wrap">
       <section id="contact" tabindex="-1" aria-labelledby="contact-heading">
         <div class="contact-index bd-mono">
-          <p><span class="accent">04 /</span> {{ copy('chapter') }}</p>
+          <p><span class="accent">{{ chapter }} /</span> {{ copy('chapter') }}</p>
           <p class="availability">{{ copy('availability') }}</p>
         </div>
 
@@ -100,6 +100,8 @@ import { portfolioData } from '@/data/portfolioData'
 import { getCvFilename, getCvUrl } from '@/utils/cv'
 import { useSectionLink } from '@/composables/useSectionLink'
 import humanCore from '@/assets/brand/ab-human-core.svg?raw'
+
+defineProps<{ chapter: '04' | '05' }>()
 
 const { t, locale } = useI18n()
 const { personalInfo } = portfolioData

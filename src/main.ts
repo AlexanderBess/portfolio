@@ -38,6 +38,6 @@ app.directive('reveal', vReveal)
 app.mount('#app')
 
 // The Descent bootstrap checks the Home mount after the initial route renders.
-export const previewReady = import.meta.env.DEV && window.signatureLoader
+export const portfolioReady = window.signatureLoader
   ? router.isReady().then(() => nextTick())
   : undefined
