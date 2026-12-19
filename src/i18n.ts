@@ -24,6 +24,12 @@ const i18n = createI18n({
 watch(i18n.global.locale, locale => {
   document.title = i18n.global.t('metadata.title')
   document.documentElement.lang = locale
+  const description = i18n.global.t('metadata.description')
+  for (const meta of document.querySelectorAll<HTMLMetaElement>(
+    'meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]'
+  )) {
+    meta.content = description
+  }
 }, { immediate: true })
 
 export default i18n

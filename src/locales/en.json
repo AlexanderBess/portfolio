@@ -1,5 +1,8 @@
 {
-  "metadata": { "title": "Alex Bessmelcev — Independent Product Engineer" },
+  "metadata": {
+    "title": "Alex Bessmelcev — Independent Product Engineer",
+    "description": "Independent product engineer building web applications, developing existing products and turning ideas into working MVPs."
+  },
   "cv": {
     "downloadLabel": "Download CV",
     "downloadAria": "Download Alex's CV (PDF)"

@@ -1,5 +1,5 @@
 import { createApp, nextTick } from 'vue'
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
 import App from './App.vue'
 import Home from './views/Home.vue'
 import i18n from './i18n'
@@ -11,18 +11,27 @@ const routes = [
   { path: '/', component: Home }
 ]
 
+const loader = window.signatureLoader
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior(to, _from, savedPosition) {
+  scrollBehavior(to, from, savedPosition) {
     if (savedPosition) return savedPosition
     if (!to.hash) return
 
     const target = document.getElementById(to.hash.slice(1))
     if (!target) return
 
-    // Keep native focus navigation from repositioning a section during the smooth scroll.
-    target.focus({ preventScroll: true })
+    // The initial target cannot receive focus while the loader keeps Home inert.
+    if (from === START_LOCATION && loader) {
+      void loader.released.then(() => {
+        if (router.currentRoute.value === to && target.isConnected && document.activeElement === document.body) {
+          target.focus({ preventScroll: true })
+        }
+      })
+    } else {
+      target.focus({ preventScroll: true })
+    }
     return {
       el: target,
       top: Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0,
@@ -38,6 +47,6 @@ app.directive('reveal', vReveal)
 app.mount('#app')
 
 // The Descent bootstrap checks the Home mount after the initial route renders.
-export const portfolioReady = window.signatureLoader
+export const portfolioReady = loader
   ? router.isReady().then(() => nextTick())
   : undefined

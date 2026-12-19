@@ -29,10 +29,13 @@
   }
 
   let homeMounted = false
+  let release
+  const released = new Promise(resolve => { release = resolve })
   retry.addEventListener('click', () => location.reload())
 
   window.signatureLoader = {
     paint,
+    released,
     portfolioMounted() { homeMounted = true },
   }
   app.inert = true
@@ -44,6 +47,7 @@
     if (!homeMounted) throw new Error('The initial portfolio view did not mount.')
   }).then(() => {
     app.inert = false
+    release()
     loader.inert = true
     loader.dataset.phase = '2'
     loader.classList.add('leaving')
