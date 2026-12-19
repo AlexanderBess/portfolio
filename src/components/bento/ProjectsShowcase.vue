@@ -11,173 +11,86 @@
         <p>{{ t('betweenDimensions.work.intro') }}</p>
       </div>
 
-      <div class="work-grid">
-        <article
-          v-for="project in projects"
-          :key="project.id"
-          class="work-case"
-          :class="{
-            'work-case--featured': project.id === 'emcd',
-            'work-case--open': expanded[project.id],
-          }"
-          :aria-labelledby="workId(project.id, 'title')"
-          @keydown.esc="closeOnEscape($event, project.id)"
-        >
-          <div class="work-cover">
-            <img
-              :src="coverUrl(project.id)"
-              :alt="project.name"
-              :aria-describedby="workId(project.id, 'cover-note')"
-              width="1672"
-              height="941"
-              loading="lazy"
-              decoding="async"
-            />
-          </div>
-
-          <div class="work-summary">
-            <div class="work-case-copy">
-              <p v-if="project.id === 'emcd'" class="work-type bd-mono">
-                {{ t('betweenDimensions.work.emcd.type') }}
-              </p>
-              <h3 :id="workId(project.id, 'title')">
-                {{ project.id === 'emcd' ? t('betweenDimensions.work.emcd.title') : project.name }}
-              </h3>
-              <p>{{ caseText(project.id, 'summary') }}</p>
-              <p v-if="project.id === 'emcd'" class="work-role">
-                {{ t('betweenDimensions.work.emcd.role') }}<br />
-                {{ project.stack.join(' / ') }}
-              </p>
-              <p v-else class="work-type bd-mono">{{ caseText(project.id, 'type') }}</p>
-            </div>
-
-            <button
-              :id="workId(project.id, 'toggle')"
-              class="work-toggle"
-              type="button"
-              :aria-expanded="expanded[project.id]"
-              :aria-controls="workId(project.id, 'details')"
-              @click="expanded[project.id] = !expanded[project.id]"
-            >
-              {{ t(project.id === 'emcd' ? 'betweenDimensions.work.emcd.explore' : 'betweenDimensions.work.details') }}
-              <span class="sr-only"> — {{ project.name }}</span>
-              <span class="work-toggle-icon" aria-hidden="true"></span>
-            </button>
-
-            <p :id="workId(project.id, 'cover-note')" class="work-caption">
-              {{ t('betweenDimensions.work.coverNote') }}
-            </p>
-          </div>
-
+      <div
+        class="work-gallery"
+        :class="{ 'work-gallery--open': selected, 'work-gallery--switch': outgoing }"
+        @keydown.esc="onEscape"
+      >
+        <template v-for="(project, index) in projects" :key="project.id">
+          <SelectedWorkCard
+            :project="project"
+            :expanded="selected === project.id"
+            :style="{ '--work-column': index + 1 }"
+            @click="toggle(project.id)"
+          />
           <div
-            :id="workId(project.id, 'details')"
-            class="work-disclosure"
-            :inert="!expanded[project.id]"
+            :id="'work-' + project.id + '-details'"
+            class="work-slot"
+            :class="{
+              'work-slot--active': selected === project.id,
+              'work-slot--outgoing': outgoing === project.id,
+              'work-slot--closing': !selected && lastSelected === project.id,
+            }"
+            :inert="selected !== project.id"
+            role="region"
+            :aria-labelledby="'work-' + project.id + '-heading'"
           >
-            <div class="work-disclosure-clip">
-              <div class="work-details">
-                <div>
-                  <p class="work-accent bd-mono">
-                    {{ project.number }} / {{ caseText(project.id, 'detailsLabel') }}
-                  </p>
-                  <h4>{{ caseText(project.id, 'detailsTitle') }}<span class="work-accent">.</span></h4>
-                  <ol class="work-notes" role="list">
-                    <li v-for="(note, index) in project.notes" :key="note">
-                      <span class="work-accent bd-mono" aria-hidden="true">0{{ index + 1 }}</span>
-                      <div>
-                        <h5>{{ caseText(project.id, note + '.title') }}</h5>
-                        <p>{{ caseText(project.id, note + '.text') }}</p>
-                      </div>
-                    </li>
-                  </ol>
-
-                  <ul v-if="project.stack.length" class="work-stack" role="list">
-                    <li v-for="tech in project.stack" :key="tech">{{ tech }}</li>
-                  </ul>
-                  <a
-                    v-if="project.id === 'emcd'"
-                    class="work-recommendation"
-                    href="/docs/emcd-recommendation.pdf"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {{ t('betweenDimensions.work.emcd.recommendation') }} <span aria-hidden="true">↗</span>
-                  </a>
-                  <p v-else class="work-caption work-status">{{ caseText(project.id, 'status') }}</p>
-                </div>
-
-                <SystemStudy v-if="project.id === 'emcd'" :expanded="expanded.emcd" />
-              </div>
+            <div class="work-slot-clip">
+              <SelectedWorkDetail
+                :project="project"
+                :show-art="selected === project.id || outgoing === project.id || (!selected && lastSelected === project.id)"
+                @close="close(true)"
+              />
             </div>
           </div>
-        </article>
+        </template>
       </div>
-
-      <p class="work-footnote">{{ t('betweenDimensions.work.coverSummary') }}</p>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SystemStudy from './SystemStudy.vue'
+import SelectedWorkCard from './SelectedWorkCard.vue'
+import SelectedWorkDetail from './SelectedWorkDetail.vue'
+import { projects, type Project } from './selectedWork'
 
 const { t } = useI18n()
+const selected = ref<Project['id'] | null>(null)
+const lastSelected = ref<Project['id'] | null>(null)
+const outgoing = ref<Project['id'] | null>(null)
 
-const projects = [
-  {
-    id: 'emcd',
-    name: 'EMCD',
-    number: '01',
-    stack: ['Vue', 'TypeScript', 'REST', 'WebSocket'],
-    notes: ['interfaces', 'architecture', 'realtime'],
-  },
-  {
-    id: 'momento',
-    name: 'MOMENTO',
-    number: '02',
-    stack: ['Nuxt', 'Vue', 'TypeScript'],
-    notes: ['services', 'booking'],
-  },
-  {
-    id: 'nexus',
-    name: 'NEXUS',
-    number: '03',
-    stack: [],
-    notes: ['direction', 'orchestration'],
-  },
-] as const
+function toggle(id: Project['id']) {
+  if (selected.value === id) {
+    close()
+    return
+  }
 
-type WorkId = typeof projects[number]['id']
-
-const expanded = reactive<Record<WorkId, boolean>>({ emcd: false, momento: false, nexus: false })
-
-function caseText(id: WorkId, key: string) {
-  return t('betweenDimensions.work.' + id + '.' + key)
+  outgoing.value = selected.value
+  selected.value = id
+  lastSelected.value = id
 }
 
-function workId(id: WorkId, part: string) {
-  return 'work-' + id + '-' + part
+function close(restoreFocus = false) {
+  if (restoreFocus && selected.value) {
+    document.getElementById('work-' + selected.value + '-toggle')?.focus({ preventScroll: true })
+  }
+  selected.value = null
+  outgoing.value = null
 }
 
-function coverUrl(id: WorkId) {
-  return import.meta.env.BASE_URL + 'between-dimensions/' + id + '.webp'
-}
-
-function closeOnEscape(event: KeyboardEvent, id: WorkId) {
-  if (event.defaultPrevented || !expanded[id]) return
-
+function onEscape(event: KeyboardEvent) {
+  if (event.defaultPrevented || !selected.value) return
   event.preventDefault()
   event.stopPropagation()
-  document.getElementById(workId(id, 'toggle'))?.focus()
-  expanded[id] = false
+  close(true)
 }
 </script>
 
 <style lang="scss" scoped>
 .selected-work {
-  --work-reveal: 420ms cubic-bezier(.22, 1, .36, 1);
+  --work-reveal: cubic-bezier(.22, .75, .25, 1);
   padding: 68px 0 112px;
 }
 
@@ -212,255 +125,123 @@ function closeOnEscape(event: KeyboardEvent, id: WorkId) {
   }
 }
 
-.work-grid {
+
+.work-gallery {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 30px 24px;
+  column-gap: clamp(12px, 1.2vw, 16px);
 }
 
-.work-cover {
-  overflow: hidden;
-  aspect-ratio: 1672 / 941;
-  background: var(--bd-panel);
-
-  img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform 650ms cubic-bezier(.22, 1, .36, 1), filter 650ms ease;
-  }
-}
-
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .work-cover:hover img {
-    transform: scale(1.025);
-    filter: brightness(1.05);
-  }
-}
-
-.work-case--featured {
-  grid-column: 1 / -1;
+.work-slot {
   display: grid;
-  grid-template-columns: minmax(0, 1.83fr) minmax(0, 1fr);
-  align-items: center;
-  column-gap: 35px;
-
-  .work-summary {
-    display: block;
-    padding-top: 0;
-  }
-
-  .work-case-copy h3 {
-    margin: 14px 0 16px;
-    font-size: clamp(30px, 3.1vw, 49px);
-  }
-
-  .work-type { color: var(--bd-text); }
-
-  .work-toggle {
-    margin-top: 15px;
-    box-shadow: inset 0 -1px currentColor;
-  }
-
-  .work-caption { margin-top: 24px; }
-
-  .work-disclosure { grid-column: 1 / -1; }
-
-  .work-details {
-    display: grid;
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-    align-items: center;
-    gap: clamp(26px, 3.5vw, 52px);
-    margin-top: 26px;
-    padding-top: 33px;
-
-    h4 { font-size: clamp(32px, 3.1vw, 48px); }
-  }
-}
-
-.work-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 12px;
-  padding-top: 16px;
-}
-
-.work-case-copy {
-  h3 {
-    font-size: clamp(24px, 2vw, 31px);
-    font-weight: 650;
-    letter-spacing: -.06em;
-    line-height: 1.05;
-  }
-
-  p { color: var(--bd-muted); }
-  h3 + p {
-    margin-top: 8px;
-    font-size: 14px;
-    line-height: 1.65;
-  }
-
-  .work-type { margin-top: 9px; }
-  .work-type:first-child { margin-top: 0; }
-}
-
-.work-role,
-.work-stack,
-.work-footnote {
-  color: var(--bd-muted);
-  font: 10px/1.55 var(--bd-mono);
-}
-
-.work-role { margin-top: 16px; }
-
-.work-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  min-height: 44px;
-  appearance: none;
-  background-color: transparent;
-  color: var(--bd-accent);
-  font-size: 13px;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.work-toggle-icon {
-  position: relative;
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-
-  &::before,
-  &::after {
-    position: absolute;
-    width: 9px;
-    height: 1px;
-    background: currentColor;
-    content: '';
-  }
-
-  &::after {
-    transform: rotate(90deg);
-    transition: transform var(--work-reveal);
-  }
-}
-
-.work-case--open .work-toggle-icon {
-  &::after { transform: rotate(0); }
-}
-
-.work-caption {
-  grid-column: 1 / -1;
-  margin-top: 9px;
-  color: var(--bd-muted);
-  font-size: 10px;
-  line-height: 1.55;
-}
-
-.work-disclosure {
-  display: grid;
+  min-width: 0;
   grid-template-rows: 0fr;
-  transition: grid-template-rows var(--work-reveal);
+  transition: grid-template-rows 220ms var(--work-reveal);
 }
 
-.work-disclosure-clip {
+.work-slot-clip {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  visibility: hidden;
 }
 
-.work-details {
-  margin-top: 22px;
-  padding: 24px 0 16px;
-  border-top: 1px solid var(--bd-line);
-  opacity: 0;
-  transform: translateY(-7px);
-  transition: opacity var(--work-reveal), transform var(--work-reveal);
+.work-slot--active .work-slot-clip,
+.work-slot--closing .work-slot-clip {
+  visibility: visible;
+}
 
-  h4 {
-    margin: 11px 0 21px;
-    font-size: clamp(26px, 2.5vw, 38px);
-    font-weight: 600;
-    letter-spacing: -.065em;
-    line-height: 1.05;
+@media (max-width: 959px) and (prefers-reduced-motion: no-preference) {
+  .work-slot--active :deep(.project-detail) {
+    animation: work-enter 220ms var(--work-reveal) both;
+  }
+
+  .work-slot--active :deep(.blueprint-art) {
+    animation: work-blueprint 300ms var(--work-reveal) both;
   }
 }
 
-.work-case--open {
-  .work-disclosure { grid-template-rows: 1fr; }
-  .work-details {
-    opacity: 1;
-    transform: translateY(0);
+@keyframes work-enter {
+  from { opacity: 0; }
+}
+
+@keyframes work-switch-in {
+  from { opacity: .65; }
+}
+
+@keyframes work-switch-out {
+  from { visibility: visible; opacity: .3; }
+  to { visibility: hidden; opacity: 0; }
+}
+
+@keyframes work-blueprint {
+  from { opacity: 0; transform: translateY(7px) scale(.985); }
+}
+
+@media (min-width: 960px) {
+  .work-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: max-content minmax(0, 0fr);
+    transition: grid-template-rows 220ms var(--work-reveal);
+  }
+
+  .work-gallery--open {
+    grid-template-rows: max-content minmax(0, 1fr);
+    transition-duration: 480ms;
+    transition-timing-function: cubic-bezier(.33, 0, .25, 1);
+  }
+
+  .work-gallery > :deep(.project-card) {
+    grid-row: 1;
+    grid-column: var(--work-column);
+  }
+
+  // The inert panels share one track, sized by the tallest detail at the current width.
+  .work-slot {
+    grid-area: 2 / 1 / auto / -1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    transition: none;
+  }
+
+  .work-slot-clip { flex: 1 1 auto; }
+}
+
+@media (min-width: 960px) and (prefers-reduced-motion: no-preference) {
+  .work-slot--active :deep(.project-detail > *) {
+    animation: work-enter 300ms ease-out 80ms both;
+  }
+
+  .work-gallery--switch .work-slot--active {
+    z-index: 1;
+    :deep(.project-detail > :not(.detail-close)) { animation: work-switch-in 190ms ease-out both; }
+    :deep(.detail-close) { animation: none; }
+  }
+
+  .work-slot--outgoing {
+    z-index: 2;
+    .work-slot-clip { animation: work-switch-out 120ms ease-out both; }
+    :deep(.project-detail) { background: transparent; border-color: transparent; }
+    :deep(.detail-close) { visibility: hidden; }
   }
 }
 
-.work-notes {
-  display: grid;
-  gap: 16px;
-
-  li {
-    display: grid;
-    grid-template-columns: 26px minmax(0, 1fr);
-    gap: 10px;
-    font-size: 14px;
+@media (max-width: 959px) {
+  .work-gallery {
+    max-width: 640px;
+    margin-inline: auto;
   }
 
-  li > span { padding-top: 4px; }
-  h5 { font-weight: 600; }
-  p {
-    margin-top: 5px;
-    color: var(--bd-muted);
-    line-height: 1.55;
-  }
-}
-
-.work-stack {
-  display: flex;
-  flex-wrap: wrap;
-  row-gap: 5px;
-  margin-top: 23px;
-
-  li {
-    display: inline-flex;
-    align-items: center;
+  .work-gallery > :deep(.project-card:not(:first-child)) {
+    margin-top: 13px;
   }
 
-  li + li::before {
-    margin: 0 14px;
-    color: var(--bd-accent);
-    content: '/';
+  .work-slot { transition-duration: 180ms; }
+  .work-slot--active {
+    grid-template-rows: 1fr;
+    transition-duration: 280ms;
   }
-}
-
-.work-status { margin-top: 17px; }
-
-.work-recommendation {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  margin-top: 11px;
-  color: var(--bd-accent);
-  font-size: 12px;
-
-  &:hover { text-decoration: underline; }
-}
-
-.work-footnote {
-  max-width: 740px;
-  margin-top: 38px;
-}
-
-@media (max-width: 960px) {
-  .work-case--featured { column-gap: 24px; }
 }
 
 @media (max-width: 760px) {
@@ -475,28 +256,5 @@ function closeOnEscape(event: KeyboardEvent, id: WorkId) {
     h2 { font-size: clamp(42px, 11vw, 72px); }
     p { font-size: 14px; }
   }
-
-  .work-grid {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 28px;
-  }
-
-  .work-case--featured {
-    display: block;
-
-    .work-summary { padding-top: 18px; }
-    .work-caption { margin-top: 13px; }
-
-    .work-details {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 20px;
-      margin-top: 20px;
-      padding-top: 23px;
-
-      h4 { font-size: 26px; }
-    }
-  }
-
-  .work-footnote { margin-top: 28px; }
 }
 </style>

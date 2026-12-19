@@ -124,60 +124,71 @@
       "label": "Selected work",
       "title": "Beyond the interface",
       "intro": "Commercial experience and independent products — selected for the problems they solve.",
-      "details": "Details",
-      "coverNote": "Illustrative UI concept; not a production screenshot.",
-      "coverSummary": "Project covers are illustrative UI concepts, not production screenshots.",
+      "aboutTitle": "About the product",
+      "focusTitle": "Design focus",
+      "close": "Close project details",
+      "details": "Project details",
       "emcd": {
-        "type": "01 / COMMERCIAL EXPERIENCE",
-        "title": "Fintech engineering",
-        "summary": "Contributed to a digital finance platform: P2P trading, payment products and B2B applications with complex business logic and real-time data.",
-        "role": "Senior Frontend Engineer",
-        "explore": "Explore engineering",
-        "detailsLabel": "MY CONTRIBUTION",
-        "detailsTitle": "Under the interface",
-        "interfaces": {
-          "title": "Product interfaces",
-          "text": "P2P listings, deal flows and chat; virtual card issuing, verification and payment interfaces."
+        "modules": {
+          "wallet": "Wallet",
+          "exchange": "Exchange",
+          "p2p": "P2P",
+          "payments": "Payments",
+          "b2b": "B2B / OTC"
         },
-        "architecture": {
-          "title": "Frontend architecture",
-          "text": "Vue 2 to Vue 3 and Nuxt 3 migration; a shared Storybook component library."
-        },
-        "realtime": {
-          "title": "Real-time interactions",
-          "text": "REST and WebSockets, state synchronization and real-time B2B reporting."
-        },
+        "about": "A fintech ecosystem for digital asset storage, exchange and management, payments and B2B solutions.",
+        "roleTitle": "My contribution",
+        "role": [
+          "Worked in a team on P2P, Wallet, B2B/OTC and virtual cards (Visa and Mastercard were considered).",
+          "Independently designed architecture for individual products and collaborated with teammates on APIs and BFFs.",
+          "Solved business problems together with cross-functional specialists.",
+          "Code review, developer mentoring and team engineering standards."
+        ],
+        "resultTitle": "Selected outcome",
+        "result": "Contributed to the B2B/OTC product that became an embeddable widget across the EMCD ecosystem.",
+        "caption": "Product ecosystem · conceptual view",
+        "blueprintAlt": "Conceptual illustration of the EMCD product areas: Wallet, Exchange, P2P, Payments and B2B/OTC.",
         "recommendation": "View recommendation letter"
       },
       "momento": {
-        "summary": "Event services platform · in development",
-        "type": "Independent product",
-        "detailsLabel": "PROJECT NOTES",
-        "detailsTitle": "From service to request",
-        "services": {
-          "title": "Service configurators",
-          "text": "Configurable photography, AI Photobooth and photobook services, with pricing logic."
+        "modules": {
+          "photography": "Photography",
+          "photobooks": "Photobooks",
+          "printing": "Printing",
+          "games": "Games"
         },
-        "booking": {
-          "title": "Unified booking flow",
-          "text": "Unified selection, cart and inquiry flow; Telegram transport tested locally via a stub."
-        },
-        "status": "Independent product in development."
+        "about": "A creative ecosystem bringing photography sessions, photobooks, photo printing and personalized games together in one digital storefront.",
+        "roleTitle": "My role",
+        "role": [
+          "Product concept and Design Authority",
+          "UX, catalog and order-flow design",
+          "Development of responsive pages and reusable components",
+          "Prototyping an interactive 3D photobook"
+        ],
+        "resultTitle": "Result",
+        "result": "A unified visual system, homepage and photography section have been created. Photobooks and the rest of the ecosystem are in development.",
+        "caption": "Product ecosystem · conceptual view",
+        "blueprintAlt": "Conceptual illustration of MOMENTO product areas: photography, photobooks, photo printing and games."
       },
       "nexus": {
-        "summary": "Digital Business OS",
-        "type": "Personal R&D",
-        "detailsLabel": "PROJECT NOTES",
-        "detailsTitle": "A connected workspace",
-        "direction": {
-          "title": "Product direction",
-          "text": "A concept for managing projects and business operations in one workspace."
+        "modules": {
+          "planning": "Planning",
+          "agents": "AI Agents",
+          "orchestration": "Orchestration",
+          "execution": "Execution"
         },
-        "orchestration": {
-          "title": "AI orchestration",
-          "text": "Exploring AI agent orchestration, approval workflows and automation."
-        },
-        "status": "Development paused. Illustrative UI and demo data."
+        "about": "An AI agent orchestration platform being developed to accelerate the journey from idea to real project. Its goal is to coordinate specialized agents, context and development tools.",
+        "roleTitle": "My role",
+        "role": [
+          "Originated the concept and am developing the project independently",
+          "Designing an approach to coordinating AI agents",
+          "Building a tool to accelerate the realization of my own ideas"
+        ],
+        "resultTitle": "Current stage",
+        "result": "The project is in development. The blueprint illustrates the target concept; it does not claim that individual layers or technologies are complete.",
+        "status": "In Development",
+        "caption": "Target architecture · conceptual view",
+        "blueprintAlt": "NEXUS target concept: planning, AI agents, orchestration and execution."
       },
       "study": {
         "title": "FIG. 01 / SYSTEM STUDY",
