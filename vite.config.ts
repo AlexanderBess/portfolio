@@ -50,7 +50,7 @@ function signatureLoader(production: boolean): Plugin {
 }
 
 export default defineConfig({
-  plugins: [vue(), signatureLoader(false), signatureLoader(true)],
+  plugins: [vue(), signatureLoader(false)],
   css: {
     preprocessorOptions: {
       scss: {
