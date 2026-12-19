@@ -29,14 +29,30 @@
   }
 
   let homeMounted = false
+  let loaderReleased = false
   let release
   const released = new Promise(resolve => { release = resolve })
   retry.addEventListener('click', () => location.reload())
 
+  function releaseLoader() {
+    if (loaderReleased) return
+    loaderReleased = true
+    app.inert = false
+    release()
+    loader.inert = true
+    loader.dataset.phase = '2'
+    loader.classList.add('leaving')
+    if (reducedMotion.matches) loader.hidden = true
+    else setTimeout(() => { loader.hidden = true }, 420)
+  }
+
   window.signatureLoader = {
     paint,
     released,
-    portfolioMounted() { homeMounted = true },
+    portfolioMounted() {
+      homeMounted = true
+      releaseLoader()
+    },
   }
   app.inert = true
   loader.hidden = false
@@ -45,15 +61,8 @@
   import(entry).then(async ({ portfolioReady }) => {
     await portfolioReady
     if (!homeMounted) throw new Error('The initial portfolio view did not mount.')
-  }).then(() => {
-    app.inert = false
-    release()
-    loader.inert = true
-    loader.dataset.phase = '2'
-    loader.classList.add('leaving')
-    if (reducedMotion.matches) loader.hidden = true
-    else setTimeout(() => { loader.hidden = true }, 420)
-  }, error => {
+  }).catch(error => {
+    if (homeMounted) return
     console.error('Portfolio startup failed', error)
     loader.hidden = true
     recovery.hidden = false
